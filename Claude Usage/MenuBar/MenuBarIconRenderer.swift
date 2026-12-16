@@ -1323,7 +1323,7 @@ final class MenuBarIconRenderer {
         ]
         let labelText = profileName.map { String($0.prefix(3)) }
         let labelSize = labelText.map { ($0 as NSString).size(withAttributes: labelAttributes) } ?? .zero
-        let totalWidth = max(textSize.width + 2 + paceDotExtra, profileName != nil ? ceil(labelSize.width) + 2 : 0)
+        let totalWidth = ceil(max(textSize.width + paceDotExtra, profileName != nil ? labelSize.width : 0))
         let totalHeight = textSize.height + labelSpacing + labelHeight
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))

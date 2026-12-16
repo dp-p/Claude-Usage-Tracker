@@ -58,7 +58,7 @@ final class StatusBarUIManager {
     /// them at a concrete length (rather than .variableLength) avoids the macOS 26 (Tahoe)
     /// recursive variable-width NSISEngine solve during a multi-item rebuild (profile
     /// switch). updateMultiProfileButtons replaces it with the real coarse-rounded width.
-    private static let multiProfilePlaceholderLength: CGFloat = 22
+    private static let multiProfilePlaceholderLength: CGFloat = 16
 
     // MARK: - Multi-profile identity helpers
 
@@ -547,9 +547,9 @@ final class StatusBarUIManager {
             case .compact:
                 stableLength = finalImage.size.width + Self.compactDotHorizontalMargin * 2
             case .percentage:
-                let baseWidth: CGFloat = showWeek ? 42 : 20
+                let baseWidth: CGFloat = showWeek ? 36 : 16
                 let paceExtra: CGFloat = config.showPaceMarker ? 6 : 0
-                stableLength = max(baseWidth + paceExtra, ceil(finalImage.size.width) + 2)
+                stableLength = max(baseWidth + paceExtra, ceil(finalImage.size.width))
             case .concentric, .progressBar:
                 stableLength = ceil(finalImage.size.width) + 4
             }
