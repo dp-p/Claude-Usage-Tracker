@@ -266,6 +266,8 @@ struct Profile: Codable, Identifiable, Equatable {
             return codexCredentialsJSON != nil || CodexAuthService.shared.authFileExists()
         case .antigravity:
             return AntigravityCLIService.shared.isInstalled()
+        case .muse:
+            return MuseCLIService.shared.isInstalled()
         }
     }
 
@@ -283,6 +285,8 @@ struct Profile: Codable, Identifiable, Equatable {
             return codexCredentialsJSON != nil || CodexAuthService.shared.authFileExists()
         case .antigravity:
             return AntigravityCLIService.shared.isInstalled()
+        case .muse:
+            return MuseCLIService.shared.isInstalled()
         }
     }
 }

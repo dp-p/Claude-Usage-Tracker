@@ -154,5 +154,9 @@ final class ProfileProviderTests: XCTestCase {
         XCTAssertTrue(Provider.codex.descriptor.capabilities.credits)
         XCTAssertFalse(Provider.antigravity.descriptor.capabilities.tokenCounts)
         XCTAssertTrue(Provider.antigravity.descriptor.capabilities.multiPoolBuckets)
+        XCTAssertFalse(Provider.muse.descriptor.capabilities.tokenCounts)
+        XCTAssertFalse(Provider.muse.descriptor.capabilities.cliAccountSync)
+        XCTAssertFalse(Provider.muse.descriptor.capabilities.credits)
+        XCTAssertFalse(Provider.muse.descriptor.capabilities.multiPoolBuckets)
     }
 }
