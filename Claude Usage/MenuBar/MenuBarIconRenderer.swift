@@ -1317,7 +1317,13 @@ final class MenuBarIconRenderer {
         let paceDotExtra: CGFloat = hasPaceDot ? 6 : 0  // gap(2) + dot(4)
         let labelHeight: CGFloat = profileName != nil ? 10 : 0
         let labelSpacing: CGFloat = profileName != nil ? 1 : 0
-        let totalWidth = max(textSize.width + 2 + paceDotExtra, profileName != nil ? CGFloat(String(profileName!.prefix(3)).count) * 6 + 4 : 0)
+        let labelAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 8, weight: .medium),
+            .foregroundColor: foregroundColor.withAlphaComponent(0.85)
+        ]
+        let labelText = profileName.map { String($0.prefix(3)) }
+        let labelSize = labelText.map { ($0 as NSString).size(withAttributes: labelAttributes) } ?? .zero
+        let totalWidth = max(textSize.width + 2 + paceDotExtra, profileName != nil ? ceil(labelSize.width) + 2 : 0)
         let totalHeight = textSize.height + labelSpacing + labelHeight
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
@@ -1341,14 +1347,8 @@ final class MenuBarIconRenderer {
         }
 
         // Profile label below (if shown)
-        if let name = profileName {
-            let label = String(name.prefix(3))
-            let labelAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 8, weight: .medium),
-                .foregroundColor: foregroundColor.withAlphaComponent(0.85)
-            ]
+        if let label = labelText {
             let labelString = label as NSString
-            let labelSize = labelString.size(withAttributes: labelAttributes)
             let labelX = (totalWidth - labelSize.width) / 2
             labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
         }
