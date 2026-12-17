@@ -158,6 +158,29 @@ final class ClaudeAPIServiceParsingTests: XCTestCase {
         XCTAssertEqual(usage.weeklyPercentage, 12, accuracy: 0.001)
     }
 
+    func testParseUsageResponseAcceptsTimestampsWithAndWithoutFractionalSeconds() throws {
+        // 2026-12-17T21:10:00Z = 1797541800, 2026-12-22T02:00:00Z = 1797904800
+        let withoutFractional = #"""
+        {
+          "five_hour": { "utilization": 76, "resets_at": "2026-12-17T21:10:00+00:00" },
+          "seven_day": { "utilization": 37, "resets_at": "2026-12-22T02:00:00Z" }
+        }
+        """#
+        let parsedNoFrac = try service.parseUsageResponse(Data(withoutFractional.utf8))
+        XCTAssertEqual(parsedNoFrac.sessionResetTime.timeIntervalSince1970, 1_797_541_800, accuracy: 1)
+        XCTAssertEqual(parsedNoFrac.weeklyResetTime.timeIntervalSince1970, 1_797_904_800, accuracy: 1)
+
+        let withFractional = #"""
+        {
+          "five_hour": { "utilization": 76, "resets_at": "2026-12-17T21:10:00.123456+00:00" },
+          "seven_day": { "utilization": 37, "resets_at": "2026-12-22T02:00:00.654321Z" }
+        }
+        """#
+        let parsedWithFrac = try service.parseUsageResponse(Data(withFractional.utf8))
+        XCTAssertEqual(parsedWithFrac.sessionResetTime.timeIntervalSince1970, 1_797_541_800.123, accuracy: 0.01)
+        XCTAssertEqual(parsedWithFrac.weeklyResetTime.timeIntervalSince1970, 1_797_904_800.654, accuracy: 0.01)
+    }
+
     // MARK: - Helpers
 
     private func makeResponse(headers: [String: String]) throws -> HTTPURLResponse {
