@@ -38,7 +38,7 @@ struct AntigravityAccountView: View {
                     subtitle: "antigravity.subtitle".localized
                 )
 
-                if let profile = profileManager.activeProfile {
+                if let profile = profileManager.settingsProfile {
                     statusCard(for: profile)
                     poolCard(for: profile)
                 }
@@ -142,14 +142,15 @@ struct AntigravityAccountView: View {
                 Divider()
 
                 Toggle(isOn: Binding(
-                    get: { profileManager.activeProfile?.showAntigravityThirdPartyModels ?? true },
+                    get: { profileManager.profiles.first(where: { $0.id == profile.id })?.showAntigravityThirdPartyModels ?? true },
                     set: { newValue in
-                        guard var updated = profileManager.activeProfile else { return }
+                        guard var updated = profileManager.profiles.first(where: { $0.id == profile.id }) else { return }
                         updated.showAntigravityThirdPartyModels = newValue
                         if !newValue {
                             updated.claudeUsage?.quotas.removeAll { $0.titleKey == "antigravity.quota.third_party" }
                         }
                         profileManager.updateProfile(updated)
+                        NotificationCenter.default.post(name: .menuBarIconConfigChanged, object: nil)
                         Task {
                             if let refreshed = try? await AntigravityUsageProvider.shared.fetchUsage(for: updated, forceRefresh: true) {
                                 await MainActor.run {
@@ -184,8 +185,8 @@ struct AntigravityAccountView: View {
 
     private func poolBinding(for profile: Profile) -> Binding<AntigravityPool> {
         Binding(
-            get: { profileManager.activeProfile?.antigravityPool ?? .thirdParty },
-            set: { profileManager.setActiveAntigravityPool($0) }
+            get: { profileManager.profiles.first(where: { $0.id == profile.id })?.antigravityPool ?? .thirdParty },
+            set: { profileManager.setAntigravityPool($0, for: profile.id) }
         )
     }
 

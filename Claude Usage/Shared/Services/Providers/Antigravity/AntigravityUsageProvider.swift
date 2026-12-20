@@ -110,10 +110,16 @@ extension ProfileManager {
     /// because it belongs to the previous pool or provider, and its reset
     /// times must not anchor the new pool's not-started windows.
     func setActiveAntigravityPool(_ pool: AntigravityPool) {
-        guard var profile = activeProfile else { return }
+        guard let profile = activeProfile(for: .antigravity) ?? activeProfile else { return }
+        setAntigravityPool(pool, for: profile.id)
+    }
+
+    func setAntigravityPool(_ pool: AntigravityPool, for profileId: UUID) {
+        guard var profile = profiles.first(where: { $0.id == profileId }) else { return }
         profile.antigravityPool = pool
         profile.claudeUsage = nil
         updateProfile(profile)
+        NotificationCenter.default.post(name: .menuBarIconConfigChanged, object: nil)
         Task {
             if let refreshed = try? await AntigravityUsageProvider.shared.fetchUsage(for: profile, forceRefresh: true) {
                 await MainActor.run {
