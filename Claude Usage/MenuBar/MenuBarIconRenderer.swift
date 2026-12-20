@@ -1477,21 +1477,13 @@ final class MenuBarIconRenderer {
         let paceDotExtra: CGFloat = hasPaceDot ? 6 : 0  // gap(2) + dot(4)
         let labelHeight: CGFloat = profileName != nil ? 10 : 0
         let labelSpacing: CGFloat = profileName != nil ? 1 : 0
-        // The status item's length is pinned to this image's width and must not
-        // change between refreshes (macOS 26 crash, see StatusBarUIManager), so
-        // reserve the widest text ("100", monospaced digits) and the pace dot
-        // whenever it can appear, instead of measuring the current values.
-        let widestNumber = NSAttributedString(string: "100", attributes: [.font: font]).size().width
-        let separatorWidth = NSAttributedString(string: " · ", attributes: [.font: font]).size().width
-        // Reserved from the settings, not from this reading: a weekly-only plan (or
-        // the first, empty reading) must not change the item's width.
-        let reservesWeek = reserveWeekWidth ?? (weekPercentage != nil)
-        let reservedTextWidth = reservesWeek ? widestNumber * 2 + separatorWidth : widestNumber
-        let reservedPaceExtra: CGFloat = showPaceMarker ? 6 : 0
-        // The label shows up to 3 characters; reserve all 3 so a re-keyed item
-        // (another profile's shorter name) keeps its width.
-        let totalWidth = ceil(max(max(textSize.width, reservedTextWidth) + 2 + max(paceDotExtra, reservedPaceExtra),
-                                  profileName != nil ? 3 * 6 + 4 : 0))
+        let labelAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 8, weight: .medium),
+            .foregroundColor: foregroundColor.withAlphaComponent(0.85)
+        ]
+        let labelText = profileName.map { String($0.prefix(3)) }
+        let labelSize = labelText.map { ($0 as NSString).size(withAttributes: labelAttributes) } ?? .zero
+        let totalWidth = ceil(max(textSize.width + paceDotExtra, profileName != nil ? labelSize.width : 0))
         let totalHeight = textSize.height + labelSpacing + labelHeight
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
@@ -1515,14 +1507,8 @@ final class MenuBarIconRenderer {
         }
 
         // Profile label below (if shown)
-        if let name = profileName {
-            let label = String(name.prefix(3))
-            let labelAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 8, weight: .medium),
-                .foregroundColor: foregroundColor.withAlphaComponent(0.85)
-            ]
+        if let label = labelText {
             let labelString = label as NSString
-            let labelSize = labelString.size(withAttributes: labelAttributes)
             let labelX = (totalWidth - labelSize.width) / 2
             labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
         }

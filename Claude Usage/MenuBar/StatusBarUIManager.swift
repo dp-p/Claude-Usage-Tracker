@@ -58,7 +58,7 @@ final class StatusBarUIManager {
     /// them at a concrete length (rather than .variableLength) avoids the macOS 26 (Tahoe)
     /// recursive variable-width NSISEngine solve during a multi-item rebuild (profile
     /// switch). updateMultiProfileButtons replaces it with the real coarse-rounded width.
-    private static let multiProfilePlaceholderLength: CGFloat = 32
+    private static let multiProfilePlaceholderLength: CGFloat = 16
 
     // MARK: - Multi-profile identity helpers
 
@@ -557,7 +557,14 @@ final class StatusBarUIManager {
             // a pinned length too, exactly as for a variable-length item; adding our
             // own margin (or rounding up to a grid, as before) made these items about
             // 1.5x as wide as their neighbours.
-            let stableLength = MenuBarItemLength.stable(imageWidth: finalImage.size.width)
+            let stableLength: CGFloat
+            if config.iconStyle == .percentage {
+                let baseWidth: CGFloat = showWeek ? 36 : 16
+                let paceExtra: CGFloat = config.showPaceMarker ? 6 : 0
+                stableLength = max(baseWidth + paceExtra, MenuBarItemLength.stable(imageWidth: finalImage.size.width))
+            } else {
+                stableLength = MenuBarItemLength.stable(imageWidth: finalImage.size.width)
+            }
             if abs(statusItem.length - stableLength) > 0.5 {
                 statusItem.length = stableLength
             }
