@@ -67,6 +67,7 @@ enum AntigravityUsageMapper {
         _ response: AntigravityUsageResponse,
         pool: AntigravityPool,
         previous: ClaudeUsage? = nil,
+        includeThirdParty: Bool = true,
         now: Date = Date()
     ) -> ClaudeUsage? {
         guard let (session, weekly) = buckets(for: pool, in: response) else { return nil }
@@ -90,7 +91,7 @@ enum AntigravityUsageMapper {
         usage.weeklyResetKnown = resetIsKnown(weekly, previousKnown: previous?.weeklyResetKnown ?? false,
                                               previous: previous?.weeklyResetTime, now: now)
 
-        usage.quotas = allQuotas(response, menuBarPool: pool, now: now)
+        usage.quotas = allQuotas(response, menuBarPool: pool, includeThirdParty: includeThirdParty, now: now)
         usage.planType = nil
         usage.lastUpdated = now
         usage.userTimezone = .current
@@ -100,8 +101,14 @@ enum AntigravityUsageMapper {
     /// Every pool's buckets, the menu bar's pool first, then the others in
     /// declaration order; session before weekly within a pool. Windows that
     /// have not started get no reset time.
-    static func allQuotas(_ response: AntigravityUsageResponse, menuBarPool: AntigravityPool, now: Date) -> [UsageQuota] {
-        let pools = [menuBarPool] + AntigravityPool.allCases.filter { $0 != menuBarPool }
+    static func allQuotas(
+        _ response: AntigravityUsageResponse,
+        menuBarPool: AntigravityPool,
+        includeThirdParty: Bool = true,
+        now: Date
+    ) -> [UsageQuota] {
+        let basePools = [menuBarPool] + AntigravityPool.allCases.filter { $0 != menuBarPool }
+        let pools = includeThirdParty ? basePools : basePools.filter { $0 != .thirdParty }
         return pools.flatMap { pool -> [UsageQuota] in
             guard let (session, weekly) = buckets(for: pool, in: response) else { return [] }
             return [(session, UsageQuota.Window.session), (weekly, .weekly)].compactMap { bucket, window in

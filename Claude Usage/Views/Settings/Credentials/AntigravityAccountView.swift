@@ -130,13 +130,36 @@ struct AntigravityAccountView: View {
             title: "antigravity.pool_title".localized,
             subtitle: "antigravity.pool_subtitle".localized
         ) {
-            Picker("", selection: poolBinding(for: profile)) {
-                ForEach(AntigravityPool.allCases, id: \.self) { pool in
-                    Text(Self.poolName(pool)).tag(pool)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.medium) {
+                Picker("", selection: poolBinding(for: profile)) {
+                    ForEach(AntigravityPool.allCases, id: \.self) { pool in
+                        Text(Self.poolName(pool)).tag(pool)
+                    }
                 }
+                .pickerStyle(.radioGroup)
+                .labelsHidden()
+
+                Divider()
+
+                Toggle(isOn: Binding(
+                    get: { profileManager.activeProfile?.showAntigravityThirdPartyModels ?? true },
+                    set: { newValue in
+                        guard var updated = profileManager.activeProfile else { return }
+                        updated.showAntigravityThirdPartyModels = newValue
+                        profileManager.updateProfile(updated)
+                        NotificationCenter.default.post(name: .credentialsChanged, object: nil)
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Claude- & GPT-Modelle im Popover anzeigen")
+                            .font(DesignTokens.Typography.body)
+                        Text("Blendet die Claude- & GPT-Kontingente im Popover komplett aus, wenn deaktiviert.")
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
             }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
         }
     }
 

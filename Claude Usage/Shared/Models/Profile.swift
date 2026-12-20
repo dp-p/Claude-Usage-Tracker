@@ -91,6 +91,9 @@ struct Profile: Codable, Identifiable, Equatable {
     /// the default (`.thirdParty`, the pool with both a 5-hour and a weekly window).
     var antigravityPool: AntigravityPool?
 
+    /// Antigravity only: whether the popover also shows the Claude & GPT pool.
+    var showAntigravityThirdPartyModels: Bool = true
+
     // MARK: - Notification Settings (Per-Profile)
     var notificationSettings: NotificationSettings
 
@@ -126,6 +129,7 @@ struct Profile: Codable, Identifiable, Equatable {
         checkOverageLimitEnabled: Bool = true,
         monthlySpendLimitCents: Double? = nil,
         antigravityPool: AntigravityPool? = nil,
+        showAntigravityThirdPartyModels: Bool = true,
         notificationSettings: NotificationSettings = NotificationSettings(),
         isSelectedForDisplay: Bool = true,
         createdAt: Date = Date(),
@@ -155,6 +159,7 @@ struct Profile: Codable, Identifiable, Equatable {
         self.checkOverageLimitEnabled = checkOverageLimitEnabled
         self.monthlySpendLimitCents = monthlySpendLimitCents
         self.antigravityPool = antigravityPool
+        self.showAntigravityThirdPartyModels = showAntigravityThirdPartyModels
         self.notificationSettings = notificationSettings
         self.isSelectedForDisplay = isSelectedForDisplay
         self.createdAt = createdAt
@@ -186,6 +191,7 @@ struct Profile: Codable, Identifiable, Equatable {
         case refreshInterval, autoStartSessionEnabled, checkOverageLimitEnabled
         case monthlySpendLimitCents
         case antigravityPool
+        case showAntigravityThirdPartyModels
         case notificationSettings
         case isSelectedForDisplay
         case createdAt, lastUsedAt
@@ -227,6 +233,7 @@ struct Profile: Codable, Identifiable, Equatable {
         monthlySpendLimitCents = try c.decodeIfPresent(Double.self, forKey: .monthlySpendLimitCents)
         // Unknown raw value (a future pool) or malformed → nil → default pool.
         antigravityPool = (try? c.decodeIfPresent(AntigravityPool.self, forKey: .antigravityPool)) ?? nil
+        showAntigravityThirdPartyModels = (try? c.decodeIfPresent(Bool.self, forKey: .showAntigravityThirdPartyModels)) ?? true
         notificationSettings = try c.decodeIfPresent(NotificationSettings.self, forKey: .notificationSettings) ?? NotificationSettings()
         isSelectedForDisplay = try c.decodeIfPresent(Bool.self, forKey: .isSelectedForDisplay) ?? true
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
@@ -264,6 +271,7 @@ struct Profile: Codable, Identifiable, Equatable {
         try c.encode(checkOverageLimitEnabled, forKey: .checkOverageLimitEnabled)
         try c.encodeIfPresent(monthlySpendLimitCents, forKey: .monthlySpendLimitCents)
         try c.encodeIfPresent(antigravityPool, forKey: .antigravityPool)
+        try c.encode(showAntigravityThirdPartyModels, forKey: .showAntigravityThirdPartyModels)
         try c.encode(notificationSettings, forKey: .notificationSettings)
         try c.encode(isSelectedForDisplay, forKey: .isSelectedForDisplay)
         try c.encode(createdAt, forKey: .createdAt)

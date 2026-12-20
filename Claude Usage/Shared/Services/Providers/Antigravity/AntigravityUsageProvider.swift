@@ -46,7 +46,12 @@ final class AntigravityUsageProvider: UsageProviderService {
     func fetchUsage(for profile: Profile, forceRefresh: Bool) async throws -> ClaudeUsage {
         let response = try await cache.response(forceRefresh: forceRefresh)
         let pool = profile.antigravityPool ?? .thirdParty
-        guard let usage = AntigravityUsageMapper.mapToUsage(response, pool: pool, previous: profile.claudeUsage) else {
+        guard let usage = AntigravityUsageMapper.mapToUsage(
+            response,
+            pool: pool,
+            previous: profile.claudeUsage,
+            includeThirdParty: profile.showAntigravityThirdPartyModels
+        ) else {
             throw AppError(
                 code: .apiParsingFailed,
                 message: "error.antigravity_pool_missing".localized,
