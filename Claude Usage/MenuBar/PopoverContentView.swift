@@ -177,6 +177,10 @@ struct PopoverContentView: View {
         viewingProfile?.monthlySpendLimitCents
     }
 
+    private var displayShowAntigravityThirdPartyModels: Bool {
+        viewingProfile?.showAntigravityThirdPartyModels ?? true
+    }
+
     private var displayedActualUsage: ClaudeUsage? {
         if profileManager.displayMode == .multi {
             return viewingProfile?.claudeUsage
@@ -325,6 +329,7 @@ struct PopoverContentView: View {
                 apiUsage: displayAPIUsage,
                 provider: displayProvider,
                 monthlySpendLimitCents: displayMonthlySpendLimitCents,
+                showAntigravityThirdPartyModels: displayShowAntigravityThirdPartyModels,
                 workingTimeSchedule: workingTimeSchedule,
                 limitingQuotaKind: limitingAssessment?.candidate.kind
             )
@@ -914,6 +919,7 @@ struct SmartUsageDashboard: View {
     let apiUsage: APIUsage?
     var provider: Provider = .anthropic
     var monthlySpendLimitCents: Double? = nil
+    var showAntigravityThirdPartyModels: Bool = true
     var workingTimeSchedule: WorkingTimeSchedule? = nil
     var limitingQuotaKind: LimitingQuotaCandidate.Kind? = nil
     @StateObject private var profileManager = ProfileManager.shared
@@ -974,7 +980,10 @@ struct SmartUsageDashboard: View {
             // Providers that report more quotas than the session/weekly pair
             // (Antigravity's model groups) list all of them; the pair then
             // only drives the menu bar.
-            ForEach(usage.quotas) { quota in
+            let visibleQuotas = (provider == .antigravity && !showAntigravityThirdPartyModels)
+                ? usage.quotas.filter { $0.titleKey != "antigravity.quota.third_party" }
+                : usage.quotas
+            ForEach(visibleQuotas) { quota in
                 UsageRow(
                     title: quota.titleKey.localized,
                     // Same labels as the session and All models rows of other providers.

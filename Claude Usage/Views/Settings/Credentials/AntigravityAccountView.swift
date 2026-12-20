@@ -146,8 +146,20 @@ struct AntigravityAccountView: View {
                     set: { newValue in
                         guard var updated = profileManager.activeProfile else { return }
                         updated.showAntigravityThirdPartyModels = newValue
+                        if !newValue {
+                            updated.claudeUsage?.quotas.removeAll { $0.titleKey == "antigravity.quota.third_party" }
+                        }
                         profileManager.updateProfile(updated)
-                        NotificationCenter.default.post(name: .credentialsChanged, object: nil)
+                        Task {
+                            if let refreshed = try? await AntigravityUsageProvider.shared.fetchUsage(for: updated, forceRefresh: true) {
+                                await MainActor.run {
+                                    guard var current = profileManager.profiles.first(where: { $0.id == updated.id }) else { return }
+                                    current.claudeUsage = refreshed
+                                    profileManager.updateProfile(current)
+                                    NotificationCenter.default.post(name: .menuBarIconConfigChanged, object: nil)
+                                }
+                            }
+                        }
                     }
                 )) {
                     VStack(alignment: .leading, spacing: 2) {

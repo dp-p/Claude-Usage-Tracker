@@ -114,6 +114,16 @@ extension ProfileManager {
         profile.antigravityPool = pool
         profile.claudeUsage = nil
         updateProfile(profile)
+        Task {
+            if let refreshed = try? await AntigravityUsageProvider.shared.fetchUsage(for: profile, forceRefresh: true) {
+                await MainActor.run {
+                    guard var current = self.profiles.first(where: { $0.id == profile.id }) else { return }
+                    current.claudeUsage = refreshed
+                    self.updateProfile(current)
+                    NotificationCenter.default.post(name: .menuBarIconConfigChanged, object: nil)
+                }
+            }
+        }
         NotificationCenter.default.post(name: .credentialsChanged, object: nil)
     }
 }
