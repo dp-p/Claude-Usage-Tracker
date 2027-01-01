@@ -1540,13 +1540,14 @@ final class MenuBarIconRenderer {
             textLabel = short
         case .providerIcon:
             labelHeight = providerIconSize
-            labelSpacing = 0.5
+            // Compensate for the empty ~1.9pt descender band beneath digits.
+            labelSpacing = -0.5
             minLabelWidth = providerIconSize
             textLabel = nil
         }
 
         let totalWidth = ceil(max(textSize.width + paceDotExtra, minLabelWidth))
-        let totalHeight = ceil(textSize.height + labelSpacing + labelHeight)
+        let totalHeight = textSize.height + labelSpacing + labelHeight
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
 

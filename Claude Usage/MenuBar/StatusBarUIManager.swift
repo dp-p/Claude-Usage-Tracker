@@ -570,7 +570,8 @@ final class StatusBarUIManager {
             // 1.5x as wide as their neighbours.
             let stableLength: CGFloat
             if config.iconStyle == .percentage {
-                let baseWidth: CGFloat = showWeek ? 36 : 16
+                let singleBaseWidth: CGFloat = config.profileLabelStyle == .providerIcon ? 13 : 16
+                let baseWidth: CGFloat = showWeek ? 36 : singleBaseWidth
                 let paceExtra: CGFloat = config.showPaceMarker ? 6 : 0
                 stableLength = max(baseWidth + paceExtra, MenuBarItemLength.stable(imageWidth: finalImage.size.width))
             } else {
