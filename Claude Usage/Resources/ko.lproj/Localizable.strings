@@ -1399,3 +1399,10 @@
 "error.mistral_vibe_forbidden.suggestion" = "Make sure your key or account has permission to read inference usage.";
 "error.mistral_vibe_unavailable" = "Mistral billing quota is currently unavailable";
 "error.mistral_vibe_invalid_response" = "Unexpected response from Mistral billing API";
+
+// Multi-profile label style
+"multiprofile.label_style" = "아이콘 아래 레이블";
+"multiprofile.label_style_description" = "각 항목 아래에 없음, 프로필 약칭 또는 공급자 아이콘을 표시합니다";
+"multiprofile.label_none" = "끄기";
+"multiprofile.label_text" = "이름";
+"multiprofile.label_provider_icon" = "아이콘";

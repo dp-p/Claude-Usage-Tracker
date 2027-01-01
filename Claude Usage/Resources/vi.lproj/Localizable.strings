@@ -1388,3 +1388,10 @@
 "error.mistral_vibe_forbidden.suggestion" = "Make sure your key or account has permission to read inference usage.";
 "error.mistral_vibe_unavailable" = "Mistral billing quota is currently unavailable";
 "error.mistral_vibe_invalid_response" = "Unexpected response from Mistral billing API";
+
+// Multi-profile label style
+"multiprofile.label_style" = "Nhãn bên dưới biểu tượng";
+"multiprofile.label_style_description" = "Hiển thị trống, tên viết tắt hồ sơ hoặc biểu tượng nhà cung cấp bên dưới mỗi mục";
+"multiprofile.label_none" = "Tắt";
+"multiprofile.label_text" = "Tên";
+"multiprofile.label_provider_icon" = "Biểu tượng";

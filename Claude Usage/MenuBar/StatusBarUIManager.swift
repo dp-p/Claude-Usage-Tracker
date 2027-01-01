@@ -449,17 +449,28 @@ final class StatusBarUIManager {
                 return PaceStatus.calculate(usedPercentage: weekUsed, elapsedFraction: elapsed)
             }()
 
+            // Resolve label below each indicator
+            let profileLabel: MultiProfileLabel?
+            switch config.profileLabelStyle {
+            case .none:
+                profileLabel = nil
+            case .text:
+                profileLabel = .text(profile.name)
+            case .providerIcon:
+                profileLabel = .providerIcon(profile.provider)
+            }
+
             // Create icon based on selected style
             let image: NSImage
             switch config.iconStyle {
             case .concentric:
-                if config.showProfileLabel {
+                if let profileLabel {
                     image = renderer.createConcentricIconWithLabel(
                         sessionPercentage: sessionDisplay,
                         weekPercentage: showWeek ? weekDisplay : 0,
                         sessionStatus: sessionStatus,
                         weekStatus: weekStatus,
-                        profileName: profile.name,
+                        label: profileLabel,
                         monochromeMode: useMonochrome,
                         isDarkMode: menuBarIsDark,
                         useSystemColor: false,
@@ -494,7 +505,7 @@ final class StatusBarUIManager {
                     weekPercentage: showWeek ? weekDisplay : nil,
                     sessionStatus: sessionStatus,
                     weekStatus: weekStatus,
-                    profileName: config.showProfileLabel ? profile.name : nil,
+                    label: profileLabel,
                     monochromeMode: useMonochrome,
                     isDarkMode: menuBarIsDark,
                     useSystemColor: false,
@@ -508,7 +519,7 @@ final class StatusBarUIManager {
                 image = renderer.createCompactDot(
                     percentage: sessionDisplay,
                     status: sessionStatus,
-                    profileGlyph: config.showProfileLabel ? ProfileGlyph(profile: profile) : nil,
+                    label: profileLabel,
                     monochromeMode: useMonochrome,
                     isDarkMode: menuBarIsDark,
                     useSystemColor: false,
@@ -521,7 +532,7 @@ final class StatusBarUIManager {
                     weekPercentage: showWeek ? weekDisplay : nil,
                     sessionStatus: sessionStatus,
                     weekStatus: weekStatus,
-                    profileName: config.showProfileLabel ? profile.name : nil,
+                    label: profileLabel,
                     monochromeMode: useMonochrome,
                     isDarkMode: menuBarIsDark,
                     useSystemColor: false,

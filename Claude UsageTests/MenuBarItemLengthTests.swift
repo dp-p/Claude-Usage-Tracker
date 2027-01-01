@@ -36,37 +36,44 @@ final class MenuBarItemLengthTests: XCTestCase {
     func testEveryMultiProfileStyleHasADataIndependentWidth() {
         let r = Self.renderer
         let glyph = ProfileGlyph(icon: .providerLogo, provider: .anthropic, name: "Work")
+        let labels: [MultiProfileLabel?] = [nil, .text("Work"), .providerIcon(.anthropic)]
         for showPace in [false, true] {
             for showWeek in [false, true] {
-                for name in [nil, "Work"] as [String?] {
-                    let tag = "pace=\(showPace) week=\(showWeek) label=\(name != nil)"
-                    assertSingleWidth("concentric \(tag)") { pct, pace in
-                        r.createConcentricIcon(sessionPercentage: pct, weekPercentage: pct, sessionStatus: .safe, weekStatus: .safe,
-                                               profileGlyph: glyph, monochromeMode: false, isDarkMode: true,
-                                               sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
-                                               showPaceMarker: showPace, showWeek: showWeek)
+                for label in labels {
+                    let labelTag: String
+                    switch label {
+                    case nil: labelTag = "none"
+                    case .text: labelTag = "text"
+                    case .providerIcon: labelTag = "icon"
                     }
-                    assertSingleWidth("concentric+label \(tag)") { pct, pace in
-                        r.createConcentricIconWithLabel(sessionPercentage: pct, weekPercentage: pct, sessionStatus: .safe, weekStatus: .safe,
-                                                        profileName: "Work", monochromeMode: false, isDarkMode: true,
-                                                        sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
-                                                        showPaceMarker: showPace, showWeek: showWeek)
+                    let tag = "pace=\(showPace) week=\(showWeek) label=\(labelTag)"
+                    assertSingleWidth("concentric \(tag)") { pct, pace in
+                        if let label {
+                            return r.createConcentricIconWithLabel(sessionPercentage: pct, weekPercentage: pct, sessionStatus: .safe, weekStatus: .safe,
+                                                                   label: label, monochromeMode: false, isDarkMode: true,
+                                                                   sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
+                                                                   showPaceMarker: showPace, showWeek: showWeek)
+                        }
+                        return r.createConcentricIcon(sessionPercentage: pct, weekPercentage: pct, sessionStatus: .safe, weekStatus: .safe,
+                                                      profileGlyph: glyph, monochromeMode: false, isDarkMode: true,
+                                                      sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
+                                                      showPaceMarker: showPace, showWeek: showWeek)
                     }
                     assertSingleWidth("progress \(tag)") { pct, pace in
                         r.createMultiProfileProgressBar(sessionPercentage: pct, weekPercentage: showWeek ? pct : nil,
-                                                        sessionStatus: .safe, weekStatus: .safe, profileName: name,
+                                                        sessionStatus: .safe, weekStatus: .safe, label: label,
                                                         monochromeMode: false, isDarkMode: true,
                                                         sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
                                                         showPaceMarker: showPace)
                     }
                     assertSingleWidth("compact \(tag)") { pct, pace in
-                        r.createCompactDot(percentage: pct, status: .safe, profileGlyph: name != nil ? glyph : nil,
+                        r.createCompactDot(percentage: pct, status: .safe, label: label,
                                            monochromeMode: false, isDarkMode: true,
                                            paceStatus: showPace ? pace : nil, showPaceMarker: showPace)
                     }
                     assertSingleWidth("percentage \(tag)") { pct, pace in
                         r.createMultiProfilePercentage(sessionPercentage: pct, weekPercentage: showWeek ? pct : nil,
-                                                       sessionStatus: .safe, weekStatus: .safe, profileName: name,
+                                                       sessionStatus: .safe, weekStatus: .safe, label: label,
                                                        monochromeMode: false, isDarkMode: true,
                                                        sessionPaceStatus: showPace ? pace : nil, weekPaceStatus: showPace ? pace : nil,
                                                        showPaceMarker: showPace)
@@ -81,9 +88,9 @@ final class MenuBarItemLengthTests: XCTestCase {
     func testPercentageWidthDoesNotDependOnWhetherTheReadingHasAWeek() {
         let r = Self.renderer
         let withWeek = r.createMultiProfilePercentage(sessionPercentage: 4, weekPercentage: 12, sessionStatus: .safe, weekStatus: .safe,
-                                                      profileName: "W", monochromeMode: false, isDarkMode: true, reserveWeekWidth: true)
+                                                      label: .text("W"), monochromeMode: false, isDarkMode: true, reserveWeekWidth: true)
         let weeklyOnly = r.createMultiProfilePercentage(sessionPercentage: 8, weekPercentage: nil, sessionStatus: .safe, weekStatus: .safe,
-                                                        profileName: "Work", monochromeMode: false, isDarkMode: true, reserveWeekWidth: true)
+                                                        label: .text("Work"), monochromeMode: false, isDarkMode: true, reserveWeekWidth: true)
         XCTAssertEqual(withWeek.size.width, weeklyOnly.size.width)
     }
 }

@@ -122,4 +122,56 @@ final class ProfileIconTests: XCTestCase {
             }
         }
     }
+
+    func testAllMultiProfileStylesRenderVisibleProviderIconsInLightAndDarkMode() throws {
+        let renderer = Self.renderer
+        for provider in Provider.allCases {
+            for isDarkMode in [true, false] {
+                let label = MultiProfileLabel.providerIcon(provider)
+                let images: [(String, NSImage)] = [
+                    ("percentage", renderer.createMultiProfilePercentage(
+                        sessionPercentage: 64, weekPercentage: nil,
+                        sessionStatus: .moderate, weekStatus: .safe,
+                        label: label, monochromeMode: true, isDarkMode: isDarkMode
+                    )),
+                    ("concentric", renderer.createConcentricIconWithLabel(
+                        sessionPercentage: 64, weekPercentage: 38,
+                        sessionStatus: .moderate, weekStatus: .safe,
+                        label: label, monochromeMode: true, isDarkMode: isDarkMode
+                    )),
+                    ("progressBar", renderer.createMultiProfileProgressBar(
+                        sessionPercentage: 64, weekPercentage: 38,
+                        sessionStatus: .moderate, weekStatus: .safe,
+                        label: label, monochromeMode: true, isDarkMode: isDarkMode
+                    )),
+                    ("compact", renderer.createCompactDot(
+                        percentage: 64, status: .moderate,
+                        label: label, monochromeMode: true, isDarkMode: isDarkMode
+                    ))
+                ]
+
+                for (styleName, image) in images {
+                    XCTAssertGreaterThan(image.size.width, 0, "\(styleName) \(provider) width")
+                    XCTAssertGreaterThan(image.size.height, 0, "\(styleName) \(provider) height")
+                    let rep = try XCTUnwrap(image.representations.compactMap { $0 as? NSBitmapImageRep }.first)
+                    let scale = CGFloat(rep.pixelsHigh) / image.size.height
+                    let iconBandTop = Int((9.5 * scale).rounded())
+                    var opaquePixels = 0
+                    // NSBitmapImageRep y=0 is top edge; bottom icon sits in the lowest rows.
+                    let startY = max(0, rep.pixelsHigh - iconBandTop)
+                    for y in startY..<rep.pixelsHigh {
+                        for x in 0..<rep.pixelsWide {
+                            if let alpha = rep.colorAt(x: x, y: y)?.alphaComponent, alpha > 0.1 {
+                                opaquePixels += 1
+                            }
+                        }
+                    }
+                    XCTAssertGreaterThan(
+                        opaquePixels, 0,
+                        "\(styleName) \(provider) dark=\(isDarkMode) rendered no visible pixels in lower icon band"
+                    )
+                }
+            }
+        }
+    }
 }

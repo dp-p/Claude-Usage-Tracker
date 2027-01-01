@@ -270,20 +270,33 @@ struct ManageProfilesView: View {
                             )
                             .disabled(!profileManager.multiProfileConfig.showSession)
 
-                            // Show Profile Label Toggle
-                            SettingToggle(
-                                title: "multiprofile.show_label".localized,
-                                description: "multiprofile.show_label_description".localized,
-                                isOn: Binding(
-                                    get: { profileManager.multiProfileConfig.showProfileLabel },
-                                    set: { showLabel in
+                            // Label Below Icon Picker (Off / Abbreviation / Provider Icon)
+                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.small) {
+                                Text("multiprofile.label_style".localized)
+                                    .font(DesignTokens.Typography.caption)
+                                    .foregroundColor(.secondary)
+
+                                Picker("", selection: Binding(
+                                    get: { profileManager.multiProfileConfig.profileLabelStyle },
+                                    set: { newStyle in
                                         var config = profileManager.multiProfileConfig
-                                        config.showProfileLabel = showLabel
+                                        config.profileLabelStyle = newStyle
                                         profileManager.updateMultiProfileConfig(config)
                                         NotificationCenter.default.post(name: .multiProfileConfigChanged, object: nil)
                                     }
-                                )
-                            )
+                                )) {
+                                    ForEach(MultiProfileLabelStyle.allCases, id: \.self) { style in
+                                        Text(style.shortNameKey.localized).tag(style)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+
+                                Text("multiprofile.label_style_description".localized)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
                             // Use System Color Toggle
                             SettingToggle(

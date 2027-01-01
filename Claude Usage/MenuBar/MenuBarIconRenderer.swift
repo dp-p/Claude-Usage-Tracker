@@ -1074,14 +1074,14 @@ final class MenuBarIconRenderer {
         return image
     }
 
-    /// Creates a concentric icon with profile label below for multi-profile mode
-    /// - Returns: NSImage with concentric circles and profile name label
+    /// Creates a concentric icon with profile abbreviation or provider logo below for multi-profile mode
+    /// - Returns: NSImage with concentric circles and label below
     func createConcentricIconWithLabel(
         sessionPercentage: Double,
         weekPercentage: Double,
         sessionStatus: UsageStatusLevel,
         weekStatus: UsageStatusLevel,
-        profileName: String,
+        label: MultiProfileLabel,
         monochromeMode: Bool,
         isDarkMode: Bool,
         useSystemColor: Bool = false,
@@ -1203,17 +1203,27 @@ final class MenuBarIconRenderer {
             drawPaceMarkerTick(tickPath, paceStatus: weekPaceStatus, showPaceMarker: showPaceMarker, isDarkMode: isDarkMode)
         }
 
-        // Profile label below the circle (first 3 characters)
-        let label = String(profileName.prefix(3))
-        let labelAttributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 8, weight: .medium),
-            .foregroundColor: textColor.withAlphaComponent(0.85)
-        ]
-        let labelString = label as NSString
-        let labelSize = labelString.size(withAttributes: labelAttributes)
-        let labelX = (totalWidth - labelSize.width) / 2
-        let labelY: CGFloat = 0
-        labelString.draw(at: NSPoint(x: labelX, y: labelY), withAttributes: labelAttributes)
+        // Label below the circle (3-character profile abbreviation or provider icon)
+        switch label {
+        case .text(let name):
+            let text = String(name.prefix(3))
+            let labelAttributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 8, weight: .medium),
+                .foregroundColor: textColor.withAlphaComponent(0.85)
+            ]
+            let labelString = text as NSString
+            let labelSize = labelString.size(withAttributes: labelAttributes)
+            let labelX = (totalWidth - labelSize.width) / 2
+            let labelY: CGFloat = 0
+            labelString.draw(at: NSPoint(x: labelX, y: labelY), withAttributes: labelAttributes)
+        case .providerIcon(let provider):
+            let iconSize: CGFloat = 9
+            drawProviderLogo(
+                for: provider,
+                in: NSRect(x: (totalWidth - iconSize) / 2, y: 0.5, width: iconSize, height: iconSize),
+                color: textColor.withAlphaComponent(0.9)
+            )
+        }
 
         return image
     }
@@ -1226,7 +1236,7 @@ final class MenuBarIconRenderer {
         weekPercentage: Double?,
         sessionStatus: UsageStatusLevel,
         weekStatus: UsageStatusLevel,
-        profileName: String?,
+        label: MultiProfileLabel? = nil,
         monochromeMode: Bool,
         isDarkMode: Bool,
         useSystemColor: Bool = false,
@@ -1239,10 +1249,10 @@ final class MenuBarIconRenderer {
         let barWidth: CGFloat = 24
         let barHeight: CGFloat = 4
         let spacing: CGFloat = 2
-        let labelHeight: CGFloat = profileName != nil ? 10 : 0
+        let labelHeight: CGFloat = label != nil ? 10 : 0
         let hasWeek = weekPercentage != nil
 
-        let totalHeight = barHeight + (hasWeek ? spacing + barHeight : 0) + (profileName != nil ? spacing + labelHeight : 0)
+        let totalHeight = barHeight + (hasWeek ? spacing + barHeight : 0) + (label != nil ? spacing + labelHeight : 0)
         let totalWidth = barWidth
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
@@ -1300,17 +1310,27 @@ final class MenuBarIconRenderer {
             }
         }
 
-        // Profile label (if shown)
-        if let name = profileName {
-            let label = String(name.prefix(3))
-            let labelAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 8, weight: .medium),
-                .foregroundColor: foregroundColor.withAlphaComponent(0.85)
-            ]
-            let labelString = label as NSString
-            let labelSize = labelString.size(withAttributes: labelAttributes)
-            let labelX = (totalWidth - labelSize.width) / 2
-            labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
+        // Profile label or provider icon (if shown)
+        if let label {
+            switch label {
+            case .text(let name):
+                let text = String(name.prefix(3))
+                let labelAttributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: 8, weight: .medium),
+                    .foregroundColor: foregroundColor.withAlphaComponent(0.85)
+                ]
+                let labelString = text as NSString
+                let labelSize = labelString.size(withAttributes: labelAttributes)
+                let labelX = (totalWidth - labelSize.width) / 2
+                labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
+            case .providerIcon(let provider):
+                let iconSize: CGFloat = 9.5
+                drawProviderLogo(
+                    for: provider,
+                    in: NSRect(x: (totalWidth - iconSize) / 2, y: 0, width: iconSize, height: iconSize),
+                    color: foregroundColor.withAlphaComponent(0.9)
+                )
+            }
         }
 
         return image
@@ -1322,7 +1342,7 @@ final class MenuBarIconRenderer {
     func createCompactDot(
         percentage: Double,
         status: UsageStatusLevel,
-        profileGlyph: ProfileGlyph?,
+        label: MultiProfileLabel? = nil,
         monochromeMode: Bool,
         isDarkMode: Bool,
         useSystemColor: Bool = false,
@@ -1330,13 +1350,19 @@ final class MenuBarIconRenderer {
         showPaceMarker: Bool = false
     ) -> NSImage {
         let dotSize: CGFloat = 10
-        let labelHeight: CGFloat = profileGlyph != nil ? 10 : 0
-        let spacing: CGFloat = profileGlyph != nil ? 1 : 0
+        let labelHeight: CGFloat = label != nil ? 10 : 0
+        let spacing: CGFloat = label != nil ? 1 : 0
         let hasPaceDot = showPaceMarker && paceStatus != nil
         let paceDotExtra: CGFloat = hasPaceDot ? 6 : 0  // gap(2) + dot(4)
 
         let totalHeight = dotSize + spacing + labelHeight
-        let totalWidth = max(dotSize + paceDotExtra, 16)
+        let minLabelWidth: CGFloat
+        if case .text = label {
+            minLabelWidth = 22  // constant width for up to 3 label characters
+        } else {
+            minLabelWidth = 16
+        }
+        let totalWidth = max(dotSize + paceDotExtra, minLabelWidth)
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
 
@@ -1368,13 +1394,27 @@ final class MenuBarIconRenderer {
             paceDotPath.fill()
         }
 
-        // Profile glyph under the dot (if shown)
-        if let glyph = profileGlyph {
-            drawProfileGlyph(
-                glyph,
-                in: NSRect(x: (totalWidth - 8) / 2, y: 1, width: 8, height: 8),
-                color: foregroundColor.withAlphaComponent(0.85)
-            )
+        // Label under the dot (if shown)
+        if let label {
+            switch label {
+            case .text(let name):
+                let text = String(name.prefix(3))
+                let labelAttributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: 8, weight: .medium),
+                    .foregroundColor: foregroundColor.withAlphaComponent(0.85)
+                ]
+                let labelString = text as NSString
+                let labelSize = labelString.size(withAttributes: labelAttributes)
+                let labelX = (totalWidth - labelSize.width) / 2
+                labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
+            case .providerIcon(let provider):
+                let iconSize: CGFloat = 9
+                drawProviderLogo(
+                    for: provider,
+                    in: NSRect(x: (totalWidth - iconSize) / 2, y: 0.5, width: iconSize, height: iconSize),
+                    color: foregroundColor.withAlphaComponent(0.9)
+                )
+            }
         }
 
         return image
@@ -1427,13 +1467,13 @@ final class MenuBarIconRenderer {
     // MARK: - Multi-Profile Percentage Style
 
     /// Creates a percentage text icon for multi-profile mode
-    /// Format: "30 · 4" (session · week) with status colors, optional profile label below
+    /// Format: "30 · 4" (session · week) with status colors, optional profile label or provider icon below
     func createMultiProfilePercentage(
         sessionPercentage: Double,
         weekPercentage: Double?,
         sessionStatus: UsageStatusLevel,
         weekStatus: UsageStatusLevel,
-        profileName: String?,
+        label: MultiProfileLabel? = nil,
         monochromeMode: Bool,
         isDarkMode: Bool,
         useSystemColor: Bool = false,
@@ -1475,16 +1515,38 @@ final class MenuBarIconRenderer {
         let textSize = attributed.size()
         let hasPaceDot = showPaceMarker && sessionPaceStatus != nil
         let paceDotExtra: CGFloat = hasPaceDot ? 6 : 0  // gap(2) + dot(4)
-        let labelHeight: CGFloat = profileName != nil ? 10 : 0
-        let labelSpacing: CGFloat = profileName != nil ? 1 : 0
         let labelAttributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 8, weight: .medium),
             .foregroundColor: foregroundColor.withAlphaComponent(0.85)
         ]
-        let labelText = profileName.map { String($0.prefix(3)) }
-        let labelSize = labelText.map { ($0 as NSString).size(withAttributes: labelAttributes) } ?? .zero
-        let totalWidth = ceil(max(textSize.width + paceDotExtra, profileName != nil ? labelSize.width : 0))
-        let totalHeight = textSize.height + labelSpacing + labelHeight
+
+        let labelHeight: CGFloat
+        let labelSpacing: CGFloat
+        let minLabelWidth: CGFloat
+        let textLabel: String?
+        let providerIconSize: CGFloat = 10
+
+        switch label {
+        case nil:
+            labelHeight = 0
+            labelSpacing = 0
+            minLabelWidth = 0
+            textLabel = nil
+        case .text(let name):
+            let short = String(name.prefix(3))
+            labelHeight = 10
+            labelSpacing = 1
+            minLabelWidth = (short as NSString).size(withAttributes: labelAttributes).width
+            textLabel = short
+        case .providerIcon:
+            labelHeight = providerIconSize
+            labelSpacing = 0.5
+            minLabelWidth = providerIconSize
+            textLabel = nil
+        }
+
+        let totalWidth = ceil(max(textSize.width + paceDotExtra, minLabelWidth))
+        let totalHeight = ceil(textSize.height + labelSpacing + labelHeight)
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
 
@@ -1506,11 +1568,23 @@ final class MenuBarIconRenderer {
             dotPath.fill()
         }
 
-        // Profile label below (if shown)
-        if let label = labelText {
-            let labelString = label as NSString
-            let labelX = (totalWidth - labelSize.width) / 2
-            labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
+        // Label below (if shown)
+        if let label {
+            switch label {
+            case .text:
+                if let textLabel {
+                    let labelString = textLabel as NSString
+                    let labelSize = labelString.size(withAttributes: labelAttributes)
+                    let labelX = (totalWidth - labelSize.width) / 2
+                    labelString.draw(at: NSPoint(x: labelX, y: 0), withAttributes: labelAttributes)
+                }
+            case .providerIcon(let provider):
+                drawProviderLogo(
+                    for: provider,
+                    in: NSRect(x: (totalWidth - providerIconSize) / 2, y: 0, width: providerIconSize, height: providerIconSize),
+                    color: foregroundColor.withAlphaComponent(0.9)
+                )
+            }
         }
 
         return image

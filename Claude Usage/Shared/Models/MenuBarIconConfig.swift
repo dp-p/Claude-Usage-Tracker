@@ -323,12 +323,35 @@ enum MultiProfileIconStyle: String, Codable, CaseIterable {
     }
 }
 
+/// What to display below each multi-profile menu bar indicator.
+enum MultiProfileLabelStyle: String, Codable, CaseIterable {
+    case none
+    case text
+    case providerIcon
+
+    /// Localization key for the short segmented picker label.
+    var shortNameKey: String {
+        switch self {
+        case .none:
+            return "multiprofile.label_none"
+        case .text:
+            return "multiprofile.label_text"
+        case .providerIcon:
+            return "multiprofile.label_provider_icon"
+        }
+    }
+}
+
 /// Configuration for multi-profile display mode
 struct MultiProfileDisplayConfig: Codable, Equatable {
     var iconStyle: MultiProfileIconStyle
     var showSession: Bool     // If false, show weekly only, in the primary slot (#373)
     var showWeek: Bool        // If false, only show session
-    var showProfileLabel: Bool // Show profile name below icon
+    var profileLabelStyle: MultiProfileLabelStyle // What to show below the icon (none, text abbreviation, or provider icon)
+    var showProfileLabel: Bool { // Backwards-compatible convenience property
+        get { profileLabelStyle != .none }
+        set { profileLabelStyle = newValue ? .text : .none }
+    }
     var useSystemColor: Bool  // If true, use system accent color instead of status colors
     var showTimeMarker: Bool  // If true, show time-elapsed tick mark on progress indicators
     var showPaceMarker: Bool  // If true, color time marker by projected usage pace (6-tier)
@@ -343,6 +366,7 @@ struct MultiProfileDisplayConfig: Codable, Equatable {
         showSession: Bool = true,
         showWeek: Bool = true,
         showProfileLabel: Bool = true,
+        profileLabelStyle: MultiProfileLabelStyle? = nil,
         useSystemColor: Bool = false,
         showTimeMarker: Bool = true,
         showPaceMarker: Bool = true,
@@ -355,7 +379,7 @@ struct MultiProfileDisplayConfig: Codable, Equatable {
         self.iconStyle = iconStyle
         self.showSession = showSession
         self.showWeek = showWeek
-        self.showProfileLabel = showProfileLabel
+        self.profileLabelStyle = profileLabelStyle ?? (showProfileLabel ? .text : .none)
         self.useSystemColor = useSystemColor
         self.showTimeMarker = showTimeMarker
         self.showPaceMarker = showPaceMarker
@@ -373,6 +397,7 @@ struct MultiProfileDisplayConfig: Codable, Equatable {
         case showSession
         case showWeek
         case showProfileLabel
+        case profileLabelStyle
         case useSystemColor
         case showTimeMarker
         case showPaceMarker
@@ -389,7 +414,9 @@ struct MultiProfileDisplayConfig: Codable, Equatable {
         iconStyle = try container.decode(MultiProfileIconStyle.self, forKey: .iconStyle)
         showSession = try container.decodeIfPresent(Bool.self, forKey: .showSession) ?? true
         showWeek = try container.decode(Bool.self, forKey: .showWeek)
-        showProfileLabel = try container.decode(Bool.self, forKey: .showProfileLabel)
+        let legacyShowProfileLabel = try container.decodeIfPresent(Bool.self, forKey: .showProfileLabel) ?? true
+        profileLabelStyle = try container.decodeIfPresent(MultiProfileLabelStyle.self, forKey: .profileLabelStyle)
+            ?? (legacyShowProfileLabel ? .text : .none)
         // New properties - provide default values if missing (backwards compatibility)
         useSystemColor = try container.decodeIfPresent(Bool.self, forKey: .useSystemColor) ?? false
         showTimeMarker = try container.decodeIfPresent(Bool.self, forKey: .showTimeMarker) ?? true
@@ -399,6 +426,23 @@ struct MultiProfileDisplayConfig: Codable, Equatable {
         showRemainingPercentage = try container.decodeIfPresent(Bool.self, forKey: .showRemainingPercentage) ?? false
         showActiveProfileIndicator = try container.decodeIfPresent(Bool.self, forKey: .showActiveProfileIndicator) ?? false
         workingTimeSchedule = try container.decodeIfPresent(WorkingTimeSchedule.self, forKey: .workingTimeSchedule) ?? .init()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(iconStyle, forKey: .iconStyle)
+        try container.encode(showSession, forKey: .showSession)
+        try container.encode(showWeek, forKey: .showWeek)
+        try container.encode(showProfileLabel, forKey: .showProfileLabel)
+        try container.encode(profileLabelStyle, forKey: .profileLabelStyle)
+        try container.encode(useSystemColor, forKey: .useSystemColor)
+        try container.encode(showTimeMarker, forKey: .showTimeMarker)
+        try container.encode(showPaceMarker, forKey: .showPaceMarker)
+        try container.encode(usePaceColoring, forKey: .usePaceColoring)
+        try container.encode(excludeWeekendsFromWeeklyPace, forKey: .excludeWeekendsFromWeeklyPace)
+        try container.encode(showRemainingPercentage, forKey: .showRemainingPercentage)
+        try container.encode(showActiveProfileIndicator, forKey: .showActiveProfileIndicator)
+        try container.encode(workingTimeSchedule, forKey: .workingTimeSchedule)
     }
 
     static var `default`: MultiProfileDisplayConfig {

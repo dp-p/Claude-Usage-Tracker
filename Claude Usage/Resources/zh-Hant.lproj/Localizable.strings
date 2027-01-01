@@ -1376,3 +1376,10 @@
 "error.mistral_vibe_forbidden.suggestion" = "Make sure your key or account has permission to read inference usage.";
 "error.mistral_vibe_unavailable" = "Mistral billing quota is currently unavailable";
 "error.mistral_vibe_invalid_response" = "Unexpected response from Mistral billing API";
+
+// Multi-profile label style
+"multiprofile.label_style" = "圖示下方標籤";
+"multiprofile.label_style_description" = "在每個項目下方顯示無、設定檔縮寫或供應商圖示";
+"multiprofile.label_none" = "關閉";
+"multiprofile.label_text" = "名稱";
+"multiprofile.label_provider_icon" = "圖示";

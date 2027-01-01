@@ -41,6 +41,12 @@ enum ProfileIconImage {
     }
 }
 
+/// Label rendered below a multi-profile menu bar indicator.
+enum MultiProfileLabel: Equatable {
+    case text(String)
+    case providerIcon(Provider)
+}
+
 /// What the renderer needs to draw a profile's glyph.
 struct ProfileGlyph {
     let icon: ProfileIcon
@@ -59,6 +65,16 @@ struct ProfileGlyph {
 }
 
 extension MenuBarIconRenderer {
+    /// Draws the provider's logo (asset catalog image or SF Symbol fallback)
+    /// centred in `rect`, tinted `color`.
+    func drawProviderLogo(for provider: Provider, in rect: NSRect, color: NSColor) {
+        drawProfileGlyph(
+            ProfileGlyph(icon: .providerLogo, provider: provider, name: ""),
+            in: rect,
+            color: color
+        )
+    }
+
     /// Draws a profile's glyph centred in `rect`, tinted `color`, into the
     /// current graphics context. `.initial` draws the letter in `letterFont`.
     func drawProfileGlyph(
@@ -81,8 +97,10 @@ extension MenuBarIconRenderer {
         guard sourceSize.width > 0, sourceSize.height > 0 else { return }
         let scale = min(rect.width / sourceSize.width, rect.height / sourceSize.height)
         let drawSize = NSSize(width: sourceSize.width * scale, height: sourceSize.height * scale)
-        let drawRect = NSRect(x: rect.midX - drawSize.width / 2, y: rect.midY - drawSize.height / 2,
-                              width: drawSize.width, height: drawSize.height)
+        let canvasScale = NSImage.menuBarCanvasScale
+        let originX = ((rect.midX - drawSize.width / 2) * canvasScale).rounded() / canvasScale
+        let originY = ((rect.midY - drawSize.height / 2) * canvasScale).rounded() / canvasScale
+        let drawRect = NSRect(x: originX, y: originY, width: drawSize.width, height: drawSize.height)
 
         // Tint: draw the template image into its own canvas, then fill the
         // colour over its alpha so only the glyph's shape is painted.

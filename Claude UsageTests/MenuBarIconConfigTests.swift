@@ -178,6 +178,35 @@ final class MenuBarIconConfigTests: XCTestCase {
         XCTAssertFalse(decoded.workingTimeSchedule.isEnabled)
     }
 
+    // MARK: - Multi-Profile Label Style
+
+    func testProfileLabelStyleSurvivesEncodeDecodeAndWritesLegacyFlag() throws {
+        for style in MultiProfileLabelStyle.allCases {
+            var config = MultiProfileDisplayConfig.default
+            config.profileLabelStyle = style
+            let encoded = try JSONEncoder().encode(config)
+            let decoded = try JSONDecoder().decode(MultiProfileDisplayConfig.self, from: encoded)
+            XCTAssertEqual(decoded.profileLabelStyle, style)
+            XCTAssertEqual(decoded.showProfileLabel, style != .none)
+
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+            XCTAssertEqual(object["profileLabelStyle"] as? String, style.rawValue)
+            XCTAssertEqual(object["showProfileLabel"] as? Bool, style != .none)
+        }
+    }
+
+    func testDecodesLegacyMultiProfileLabelBooleanWithoutLabelStyleKey() throws {
+        var shown = MultiProfileDisplayConfig.default
+        shown.showProfileLabel = true
+        let legacyShown = try removingKey("profileLabelStyle", from: JSONEncoder().encode(shown))
+        XCTAssertEqual(try JSONDecoder().decode(MultiProfileDisplayConfig.self, from: legacyShown).profileLabelStyle, .text)
+
+        var hidden = MultiProfileDisplayConfig.default
+        hidden.showProfileLabel = false
+        let legacyHidden = try removingKey("profileLabelStyle", from: JSONEncoder().encode(hidden))
+        XCTAssertEqual(try JSONDecoder().decode(MultiProfileDisplayConfig.self, from: legacyHidden).profileLabelStyle, .none)
+    }
+
     // MARK: - Helpers
 
     /// Re-encodes JSON without `key`, asserting the key was present to begin with

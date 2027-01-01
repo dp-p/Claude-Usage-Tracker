@@ -1390,3 +1390,10 @@
 "error.mistral_vibe_forbidden.suggestion" = "Stelle sicher, dass dein Schlüssel oder Konto Leserechte für Nutzungsdaten besitzt.";
 "error.mistral_vibe_unavailable" = "Das Mistral-Kontingent ist derzeit nicht verfügbar";
 "error.mistral_vibe_invalid_response" = "Unerwartete Antwort von der Mistral-Billing-API";
+
+// Multi-profile label style
+"multiprofile.label_style" = "Beschriftung unter dem Symbol";
+"multiprofile.label_style_description" = "Zeigt unter jedem Eintrag wahlweise nichts, das Profilkürzel oder das Anbieter-Icon";
+"multiprofile.label_none" = "Aus";
+"multiprofile.label_text" = "Kürzel";
+"multiprofile.label_provider_icon" = "Anbieter-Icon";
