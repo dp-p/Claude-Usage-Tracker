@@ -1397,3 +1397,5 @@
 "multiprofile.label_none" = "Aus";
 "multiprofile.label_text" = "Kürzel";
 "multiprofile.label_provider_icon" = "Anbieter-Icon";
+"multiprofile.move_earlier" = "In der Menüleiste nach links verschieben";
+"multiprofile.move_later" = "In der Menüleiste nach rechts verschieben";

@@ -1393,3 +1393,5 @@
 "multiprofile.label_none" = "Off";
 "multiprofile.label_text" = "Name";
 "multiprofile.label_provider_icon" = "Provider Icon";
+"multiprofile.move_earlier" = "Move left in menu bar";
+"multiprofile.move_later" = "Move right in menu bar";

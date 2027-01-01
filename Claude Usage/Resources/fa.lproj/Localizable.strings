@@ -1395,3 +1395,5 @@
 "multiprofile.label_none" = "خاموش";
 "multiprofile.label_text" = "نام";
 "multiprofile.label_provider_icon" = "نماد";
+"multiprofile.move_earlier" = "جابه‌جایی به چپ در نوار منو";
+"multiprofile.move_later" = "جابه‌جایی به راست در نوار منو";

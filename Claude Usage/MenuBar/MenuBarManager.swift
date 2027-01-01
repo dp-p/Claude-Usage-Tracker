@@ -768,7 +768,7 @@ class MenuBarManager: NSObject, ObservableObject {
             // Update multi-profile icons using profiles from profileManager
             let config = profileManager.multiProfileConfig
             statusBarUIManager?.updateMultiProfileButtons(
-                profiles: profileManager.profiles,
+                profiles: profileManager.getSelectedProfiles(),
                 config: config,
                 activeProfileId: nil  // every item is an active profile: no underline
             )
@@ -1040,7 +1040,7 @@ class MenuBarManager: NSObject, ObservableObject {
         // Defer icon update to next run loop iteration to let NSStatusBar finalize layout
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.statusBarUIManager?.updateMultiProfileButtons(profiles: self.profileManager.profiles, config: config, activeProfileId: nil)
+            self.statusBarUIManager?.updateMultiProfileButtons(profiles: self.profileManager.getSelectedProfiles(), config: config, activeProfileId: nil)
         }
 
         LoggingService.shared.log("MenuBarManager: Multi-profile mode enabled with \(selectedProfiles.count) profiles, style=\(config.iconStyle.rawValue)")
@@ -1066,7 +1066,7 @@ class MenuBarManager: NSObject, ObservableObject {
         // This prevents potential flicker or layout issues during incremental updates.
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.statusBarUIManager?.updateMultiProfileButtons(profiles: self.profileManager.profiles, config: config, activeProfileId: nil)
+            self.statusBarUIManager?.updateMultiProfileButtons(profiles: self.profileManager.getSelectedProfiles(), config: config, activeProfileId: nil)
         }
 
         LoggingService.shared.log("MenuBarManager: Multi-profile display updated incrementally with \(selectedProfiles.count) profiles")
@@ -1106,7 +1106,7 @@ class MenuBarManager: NSObject, ObservableObject {
             await MainActor.run {
                 let config = self.profileManager.multiProfileConfig
                 self.statusBarUIManager?.updateMultiProfileButtons(
-                    profiles: self.profileManager.profiles,
+                    profiles: self.profileManager.getSelectedProfiles(),
                     config: config,
                     activeProfileId: nil
                 )

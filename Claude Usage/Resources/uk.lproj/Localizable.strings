@@ -1393,3 +1393,5 @@
 "multiprofile.label_none" = "Вимк.";
 "multiprofile.label_text" = "Ім'я";
 "multiprofile.label_provider_icon" = "Значок";
+"multiprofile.move_earlier" = "Перемістити ліворуч у рядку меню";
+"multiprofile.move_later" = "Перемістити праворуч у рядку меню";

@@ -1389,3 +1389,5 @@
 "multiprofile.label_none" = "Kapalı";
 "multiprofile.label_text" = "Ad";
 "multiprofile.label_provider_icon" = "Simge";
+"multiprofile.move_earlier" = "Menü çubuğunda sola taşı";
+"multiprofile.move_later" = "Menü çubuğunda sağa taşı";

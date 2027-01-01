@@ -1383,3 +1383,5 @@
 "multiprofile.label_none" = "关闭";
 "multiprofile.label_text" = "名称";
 "multiprofile.label_provider_icon" = "图标";
+"multiprofile.move_earlier" = "在菜单栏向左移动";
+"multiprofile.move_later" = "在菜单栏向右移动";

@@ -391,6 +391,40 @@ class ProfileManager: ObservableObject {
         NotificationCenter.default.post(name: .multiProfileConfigChanged, object: nil)
     }
 
+    /// Providers with profiles, ordered by `shownProviders` first so the settings
+    /// list matches the left-to-right order in the combined menu bar block.
+    var orderedProvidersForMultiDisplay: [Provider] {
+        let available = providersWithProfiles
+        let shownOrdered = shownProviders.filter { available.contains($0) }
+        let hidden = available.filter { !shownOrdered.contains($0) }
+        return shownOrdered + hidden
+    }
+
+    /// Moves a currently shown provider earlier (`delta < 0`) or later (`delta > 0`)
+    /// in the combined multi-profile menu bar block.
+    func moveShownProvider(_ provider: Provider, by delta: Int) {
+        guard delta != 0,
+              let index = shownProviders.firstIndex(of: provider) else { return }
+        let target = index + delta
+        guard shownProviders.indices.contains(target) else { return }
+        var reordered = shownProviders
+        reordered.swapAt(index, target)
+        setShownProviders(reordered)
+    }
+
+    /// Swaps a selected profile with the previous/next selected profile so every click
+    /// visibly shifts its position in the combined menu bar block.
+    func moveProfile(_ id: UUID, by delta: Int) {
+        guard delta != 0 else { return }
+        let selectedIndices = profiles.indices.filter { profiles[$0].isSelectedForDisplay }
+        guard let pos = selectedIndices.firstIndex(where: { profiles[$0].id == id }) else { return }
+        let targetPos = pos + delta
+        guard selectedIndices.indices.contains(targetPos) else { return }
+        profiles.swapAt(selectedIndices[pos], selectedIndices[targetPos])
+        profileStore.saveProfiles(profiles)
+        NotificationCenter.default.post(name: .multiProfileConfigChanged, object: nil)
+    }
+
     /// Single mode: the primary provider's active profile. Multi mode: the active
     /// profile of each shown provider, in `shownProviders` order.
     func getSelectedProfiles() -> [Profile] {

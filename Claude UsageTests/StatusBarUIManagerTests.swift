@@ -153,6 +153,10 @@ final class StatusBarUIManagerTests: XCTestCase {
         XCTAssertEqual(StatusBarUIManager.anchorRect(for: segments[2], buttonBounds: bounds, imageWidth: 51), NSRect(x: 46, y: 0, width: 13, height: 24))
     }
 
+    func testMultiProfileSegmentGapIsEightPoints() {
+        XCTAssertEqual(StatusBarUIManager.multiProfileSegmentGap, 8)
+    }
+
     private func makeManager(config: MenuBarIconConfiguration, target: StatusBarUITestTarget) -> StatusBarUIManager {
         let manager = StatusBarUIManager()
         Self.retained.append(manager)

@@ -1375,3 +1375,5 @@
 "multiprofile.label_none" = "Désactivé";
 "multiprofile.label_text" = "Nom";
 "multiprofile.label_provider_icon" = "Icône";
+"multiprofile.move_earlier" = "Déplacer vers la gauche dans la barre de menus";
+"multiprofile.move_later" = "Déplacer vers la droite dans la barre de menus";

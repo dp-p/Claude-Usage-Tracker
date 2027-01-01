@@ -1378,3 +1378,5 @@
 "multiprofile.label_none" = "No";
 "multiprofile.label_text" = "Nombre";
 "multiprofile.label_provider_icon" = "Icono";
+"multiprofile.move_earlier" = "Mover a la izquierda en la barra de menús";
+"multiprofile.move_later" = "Mover a la derecha en la barra de menús";

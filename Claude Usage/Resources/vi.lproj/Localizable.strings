@@ -1395,3 +1395,5 @@
 "multiprofile.label_none" = "Tắt";
 "multiprofile.label_text" = "Tên";
 "multiprofile.label_provider_icon" = "Biểu tượng";
+"multiprofile.move_earlier" = "Chuyển sang trái trên thanh menu";
+"multiprofile.move_later" = "Chuyển sang phải trên thanh menu";

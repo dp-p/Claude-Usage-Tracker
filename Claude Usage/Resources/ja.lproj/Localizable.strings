@@ -1397,3 +1397,5 @@
 "multiprofile.label_none" = "オフ";
 "multiprofile.label_text" = "略称";
 "multiprofile.label_provider_icon" = "アイコン";
+"multiprofile.move_earlier" = "メニューバーで左へ移動";
+"multiprofile.move_later" = "メニューバーで右へ移動";

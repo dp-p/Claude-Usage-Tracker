@@ -1406,3 +1406,5 @@
 "multiprofile.label_none" = "끄기";
 "multiprofile.label_text" = "이름";
 "multiprofile.label_provider_icon" = "아이콘";
+"multiprofile.move_earlier" = "메뉴 막대에서 왼쪽으로 이동";
+"multiprofile.move_later" = "메뉴 막대에서 오른쪽으로 이동";

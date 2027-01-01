@@ -141,16 +141,50 @@ struct ManageProfilesView: View {
                                     .font(DesignTokens.Typography.caption)
                                     .foregroundColor(.secondary)
 
+                                let selectedIds = profileManager.profiles.filter(\.isSelectedForDisplay).map(\.id)
                                 ForEach(profileManager.profiles) { profile in
-                                    ProfileSelectionRow(
-                                        profile: profile,
-                                        isSelected: profile.isSelectedForDisplay,
-                                        isActive: profileManager.activeProfile(for: profile.provider)?.id == profile.id,
-                                        onToggle: { profileManager.toggleProfileSelection(profile.id) }
-                                    )
+                                    let selectedPosition = selectedIds.firstIndex(of: profile.id)
+                                    HStack(spacing: 8) {
+                                        ProfileSelectionRow(
+                                            profile: profile,
+                                            isSelected: profile.isSelectedForDisplay,
+                                            isActive: profileManager.activeProfile(for: profile.provider)?.id == profile.id,
+                                            onToggle: { profileManager.toggleProfileSelection(profile.id) }
+                                        )
+
+                                        if let pos = selectedPosition, selectedIds.count > 1 {
+                                            HStack(spacing: 2) {
+                                                Button {
+                                                    profileManager.moveProfile(profile.id, by: -1)
+                                                } label: {
+                                                    Image(systemName: "chevron.up")
+                                                        .font(.system(size: 10, weight: .semibold))
+                                                        .frame(width: 22, height: 22)
+                                                        .contentShape(Rectangle())
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .disabled(pos == 0)
+                                                .help("multiprofile.move_earlier".localized)
+                                                .accessibilityLabel("multiprofile.move_earlier".localized)
+
+                                                Button {
+                                                    profileManager.moveProfile(profile.id, by: 1)
+                                                } label: {
+                                                    Image(systemName: "chevron.down")
+                                                        .font(.system(size: 10, weight: .semibold))
+                                                        .frame(width: 22, height: 22)
+                                                        .contentShape(Rectangle())
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .disabled(pos == selectedIds.count - 1)
+                                                .help("multiprofile.move_later".localized)
+                                                .accessibilityLabel("multiprofile.move_later".localized)
+                                            }
+                                        }
+                                    }
                                 }
 
-                                if profileManager.profiles.filter(\.isSelectedForDisplay).count == 1 {
+                                if selectedIds.count == 1 {
                                     HStack(alignment: .top, spacing: 6) {
                                         Image(systemName: "exclamationmark.triangle.fill")
                                             .font(.system(size: 10))
@@ -177,28 +211,64 @@ struct ManageProfilesView: View {
                                         .font(DesignTokens.Typography.caption)
                                         .foregroundColor(.secondary)
 
-                                    ForEach(profileManager.providersWithProfiles, id: \.self) { provider in
-                                        let isShown = profileManager.shownProviders.contains(provider)
-                                        Toggle(isOn: Binding(
-                                            get: { isShown },
-                                            set: { _ in profileManager.toggleShownProvider(provider) }
-                                        )) {
-                                            HStack(spacing: 6) {
-                                                ProviderLogoView(provider: provider, size: 11)
-                                                Text(provider.descriptor.displayName)
-                                                    .font(.system(size: 12, weight: .medium))
-                                                if let active = profileManager.activeProfile(for: provider) {
-                                                    Text(active.name)
-                                                        .font(.system(size: 11))
-                                                        .foregroundColor(.secondary)
+                                    let shownList = profileManager.shownProviders
+                                    ForEach(profileManager.orderedProvidersForMultiDisplay, id: \.self) { provider in
+                                        let isShown = shownList.contains(provider)
+                                        let shownIndex = shownList.firstIndex(of: provider)
+                                        HStack(spacing: 8) {
+                                            Toggle(isOn: Binding(
+                                                get: { isShown },
+                                                set: { _ in profileManager.toggleShownProvider(provider) }
+                                            )) {
+                                                HStack(spacing: 6) {
+                                                    ProviderLogoView(provider: provider, size: 11)
+                                                    Text(provider.descriptor.displayName)
+                                                        .font(.system(size: 12, weight: .medium))
+                                                    if let active = profileManager.activeProfile(for: provider) {
+                                                        Text(active.name)
+                                                            .font(.system(size: 11))
+                                                            .foregroundColor(.secondary)
+                                                    }
+                                                }
+                                            }
+                                            .toggleStyle(.checkbox)
+                                            .disabled(isShown && shownList.count <= 1)
+
+                                            Spacer()
+
+                                            if let index = shownIndex, shownList.count > 1 {
+                                                HStack(spacing: 2) {
+                                                    Button {
+                                                        profileManager.moveShownProvider(provider, by: -1)
+                                                    } label: {
+                                                        Image(systemName: "chevron.up")
+                                                            .font(.system(size: 10, weight: .semibold))
+                                                            .frame(width: 22, height: 22)
+                                                            .contentShape(Rectangle())
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .disabled(index == 0)
+                                                    .help("multiprofile.move_earlier".localized)
+                                                    .accessibilityLabel("multiprofile.move_earlier".localized)
+
+                                                    Button {
+                                                        profileManager.moveShownProvider(provider, by: 1)
+                                                    } label: {
+                                                        Image(systemName: "chevron.down")
+                                                            .font(.system(size: 10, weight: .semibold))
+                                                            .frame(width: 22, height: 22)
+                                                            .contentShape(Rectangle())
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .disabled(index == shownList.count - 1)
+                                                    .help("multiprofile.move_later".localized)
+                                                    .accessibilityLabel("multiprofile.move_later".localized)
                                                 }
                                             }
                                         }
-                                        .toggleStyle(.checkbox)
-                                        .disabled(isShown && profileManager.shownProviders.count <= 1)
                                     }
 
-                                    if profileManager.shownProviders.count == 1 {
+                                    if shownList.count == 1 {
                                         HStack(alignment: .top, spacing: 6) {
                                             Image(systemName: "exclamationmark.triangle.fill")
                                                 .font(.system(size: 10))

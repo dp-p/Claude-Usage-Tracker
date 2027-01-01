@@ -424,4 +424,53 @@ final class ProfileManagerProviderTests: XCTestCase {
         try manager.deleteProfile(claudeB.id)
         XCTAssertEqual(manager.profiles.filter(\.isSelectedForDisplay).map(\.id), [claudeA.id])
     }
+
+    // MARK: - Reordering in the combined menu bar block
+
+    func testMoveShownProviderReordersSelectedProfilesAndPersists() throws {
+        let claude = profile("Claude", .anthropic)
+        let agy = profile("AGY", .antigravity)
+        let codex = profile("Codex", .codex)
+        try seed([claude, agy, codex], active: claude.id)
+        defaults.set("multi", forKey: "profileDisplayMode")
+        defaults.set(false, forKey: "multiDisplayEveryProfile")
+        defaults.set(["anthropic", "antigravity", "codex"], forKey: "shownProviders")
+        defaults.set(true, forKey: "shownProvidersMigrationCompleted_v1")
+
+        let (manager, _, _) = makeManager()
+        manager.loadProfiles()
+        XCTAssertEqual(manager.orderedProvidersForMultiDisplay, [.anthropic, .antigravity, .codex])
+
+        manager.moveShownProvider(.antigravity, by: -1)
+        XCTAssertEqual(manager.shownProviders, [.antigravity, .anthropic, .codex])
+        XCTAssertEqual(manager.getSelectedProfiles().map(\.provider), [.antigravity, .anthropic, .codex])
+        XCTAssertEqual(manager.orderedProvidersForMultiDisplay, [.antigravity, .anthropic, .codex])
+
+        // Moving past bounds is a no-op
+        manager.moveShownProvider(.antigravity, by: -1)
+        XCTAssertEqual(manager.shownProviders, [.antigravity, .anthropic, .codex])
+
+        // Persists on reload
+        let (reloaded, _, _) = makeManager()
+        reloaded.loadProfiles()
+        XCTAssertEqual(reloaded.shownProviders, [.antigravity, .anthropic, .codex])
+    }
+
+    func testMoveProfileReordersEveryProfileSelectionAndPersists() throws {
+        let claude = profile("Claude", .anthropic, selected: true)
+        let agy = profile("AGY", .antigravity, selected: true)
+        let codex = profile("Codex", .codex, selected: true)
+        try seed([claude, agy, codex], active: claude.id)
+        defaults.set("multi", forKey: "profileDisplayMode")
+        defaults.set(true, forKey: "multiDisplayEveryProfile")
+
+        let (manager, _, _) = makeManager()
+        manager.loadProfiles()
+        manager.moveProfile(codex.id, by: -1)
+        XCTAssertEqual(manager.getSelectedProfiles().map(\.id), [claude.id, codex.id, agy.id])
+
+        let (reloaded, _, _) = makeManager()
+        reloaded.loadProfiles()
+        XCTAssertEqual(reloaded.getSelectedProfiles().map(\.id), [claude.id, codex.id, agy.id])
+    }
 }

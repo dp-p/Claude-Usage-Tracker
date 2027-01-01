@@ -1395,3 +1395,5 @@
 "multiprofile.label_none" = "Выкл.";
 "multiprofile.label_text" = "Имя";
 "multiprofile.label_provider_icon" = "Значок";
+"multiprofile.move_earlier" = "Сдвинуть влево в строке меню";
+"multiprofile.move_later" = "Сдвинуть вправо в строке меню";

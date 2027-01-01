@@ -70,7 +70,7 @@ final class StatusBarUIManager {
     private static let defaultLogoAutosaveName: NSStatusItem.AutosaveName = "\(autosavePrefix).defaultLogo"
 
     /// Horizontal gap between adjacent profiles inside the combined multi-profile status item.
-    static let multiProfileSegmentGap: CGFloat = 6
+    static let multiProfileSegmentGap: CGFloat = 8
 
     /// Fixed placeholder length for freshly-created multi-profile status items. Creating
     /// them at a concrete length (rather than .variableLength) avoids the macOS 26 (Tahoe)

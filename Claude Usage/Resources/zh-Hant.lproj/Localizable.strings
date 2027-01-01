@@ -1383,3 +1383,5 @@
 "multiprofile.label_none" = "關閉";
 "multiprofile.label_text" = "名稱";
 "multiprofile.label_provider_icon" = "圖示";
+"multiprofile.move_earlier" = "在選單列向左移動";
+"multiprofile.move_later" = "在選單列向右移動";
