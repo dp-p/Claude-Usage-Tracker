@@ -8,14 +8,27 @@
 import Cocoa
 import Combine
 
+/// Horizontal hit-test and popover-anchor slice inside the combined multi-profile status item.
+struct MultiProfileSegment: Equatable {
+    let profileId: UUID
+    let minX: CGFloat
+    let width: CGFloat
+    var midX: CGFloat { minX + width / 2 }
+}
+
 /// Manages multiple menu bar status items for different metrics
 final class StatusBarUIManager {
     // Dictionary to hold multiple status items keyed by metric type (single profile mode)
     private var statusItems: [MenuBarMetricType: NSStatusItem] = [:]
     private var defaultLogoStatusItem: NSStatusItem?
 
-    // Dictionary to hold status items keyed by profile ID (multi-profile mode)
+    // Dictionary to hold fallback/placeholder status items keyed by profile ID (multi-profile mode)
     private var multiProfileStatusItems: [UUID: NSStatusItem] = [:]
+
+    // Single combined status item holding all selected profiles tightly spaced side-by-side
+    private var combinedMultiProfileStatusItem: NSStatusItem?
+    private var multiProfileSegments: [MultiProfileSegment] = []
+    private var combinedMultiProfileImageWidth: CGFloat = 0
 
 
     // Current display mode
@@ -51,8 +64,13 @@ final class StatusBarUIManager {
     private static func autosaveName(forProfileId id: UUID) -> NSStatusItem.AutosaveName {
         return "\(autosavePrefix).multiProfile.\(id.uuidString)"
     }
+    /// Returns a stable autosaveName for the combined multi-profile block
+    private static let combinedMultiProfileAutosaveName: NSStatusItem.AutosaveName = "\(autosavePrefix).multiProfile.combined"
     /// Returns a stable autosaveName for the default logo (no credentials)
     private static let defaultLogoAutosaveName: NSStatusItem.AutosaveName = "\(autosavePrefix).defaultLogo"
+
+    /// Horizontal gap between adjacent profiles inside the combined multi-profile status item.
+    static let multiProfileSegmentGap: CGFloat = 6
 
     /// Fixed placeholder length for freshly-created multi-profile status items. Creating
     /// them at a concrete length (rather than .variableLength) avoids the macOS 26 (Tahoe)
@@ -198,6 +216,18 @@ final class StatusBarUIManager {
         }
         multiProfileStatusItems.removeAll()
 
+        if let combinedItem = combinedMultiProfileStatusItem {
+            if let button = combinedItem.button {
+                button.image = nil
+                button.action = nil
+                button.target = nil
+            }
+            NSStatusBar.system.removeStatusItem(combinedItem)
+            combinedMultiProfileStatusItem = nil
+        }
+        multiProfileSegments.removeAll()
+        combinedMultiProfileImageWidth = 0
+
         isMultiProfileMode = false
 
         LoggingService.shared.logUIEvent("Status bar cleaned up")
@@ -233,101 +263,146 @@ final class StatusBarUIManager {
             multiProfileStatusItems[Self.defaultLogoPlaceholderUUID] = statusItem
             LoggingService.shared.logUIEvent("Multi-profile: No profiles selected, showing default logo")
         } else {
-            // Create one status item per selected profile.
-            // macOS 26 (Tahoe): creating these with .variableLength makes AppKit run a
-            // recursive multi-item variable-width solve (NSISEngine) that overflows the
-            // stack when a full setup rebuilds 2+ items — e.g. on profile switch. Start
-            // them at a fixed placeholder length; updateMultiProfileButtons then pins the
-            // real (coarse-rounded, stable) width. No variable-width solve, no recursion.
-            for profile in selectedProfiles {
-                let statusItem = NSStatusBar.system.statusItem(withLength: Self.multiProfilePlaceholderLength)
-                statusItem.autosaveName = uniqueMultiProfileAutosaveName(for: profile.id)
-                // Override any persisted false from a prior cmd-drag.
-                statusItem.isVisible = true
-
-                if let button = statusItem.button {
-                    button.action = action
-                    button.target = target
-                    button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-                } else {
-                    LoggingService.shared.logWarning("Multi-profile status bar button is nil for \(profile.name) - screens: \(NSScreen.screens.count)")
-                }
-
-                multiProfileStatusItems[profile.id] = statusItem
-            }
-
-            LoggingService.shared.logUIEvent("Multi-profile: Created \(selectedProfiles.count) status items")
+            ensureCombinedMultiProfileStatusItem(target: target, action: action)
+            LoggingService.shared.logUIEvent("Multi-profile: Created combined status item for \(selectedProfiles.count) profiles")
         }
 
         observeAppearanceChanges()
     }
 
+    private func ensureCombinedMultiProfileStatusItem(target: AnyObject, action: Selector) {
+        if let placeholder = multiProfileStatusItems.removeValue(forKey: Self.defaultLogoPlaceholderUUID) {
+            if let button = placeholder.button {
+                button.image = nil
+                button.action = nil
+                button.target = nil
+            }
+            NSStatusBar.system.removeStatusItem(placeholder)
+        }
+
+        if let existing = combinedMultiProfileStatusItem {
+            existing.isVisible = true
+            if let button = existing.button {
+                button.action = action
+                button.target = target
+                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            }
+            return
+        }
+
+        // Fixed placeholder length avoids the macOS 26 recursive variable-width solve;
+        // updateMultiProfileButtons pins the real composite width.
+        let statusItem = NSStatusBar.system.statusItem(withLength: Self.multiProfilePlaceholderLength)
+        statusItem.autosaveName = Self.combinedMultiProfileAutosaveName
+        statusItem.isVisible = true
+        if let button = statusItem.button {
+            button.action = action
+            button.target = target
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.title = ""
+        } else {
+            LoggingService.shared.logWarning("Multi-profile combined status bar button is nil - screens: \(NSScreen.screens.count)")
+        }
+        combinedMultiProfileStatusItem = statusItem
+    }
+
     /// Incrementally updates multi-profile status items without destroying existing ones.
-    /// Only adds/removes items when the set of selected profiles changes.
     func updateMultiProfileConfiguration(profiles: [Profile], target: AnyObject, action: Selector) {
         guard isMultiProfileMode else {
-            // Not in multi-profile mode yet - do a full setup
             setupMultiProfile(profiles: profiles, target: target, action: action)
             return
         }
 
         let selectedProfiles = profiles.filter { $0.isSelectedForDisplay }
-        let newProfileIds: Set<UUID> = selectedProfiles.isEmpty
-            ? [Self.defaultLogoPlaceholderUUID]
-            : Set(selectedProfiles.map { $0.id })
-        let currentProfileIds = Set(multiProfileStatusItems.keys)
-
-        // Step 1: Remove items that are no longer needed
-        let idsToRemove = currentProfileIds.subtracting(newProfileIds)
-        for profileId in idsToRemove {
-            if let statusItem = multiProfileStatusItems[profileId] {
-                if let button = statusItem.button {
+        if selectedProfiles.isEmpty {
+            if let combined = combinedMultiProfileStatusItem {
+                if let button = combined.button {
                     button.image = nil
                     button.action = nil
                     button.target = nil
                 }
-                NSStatusBar.system.removeStatusItem(statusItem)
-                LoggingService.shared.logUIEvent("Multi-profile: Removed status item for profile \(profileId)")
+                NSStatusBar.system.removeStatusItem(combined)
+                combinedMultiProfileStatusItem = nil
+                multiProfileSegments.removeAll()
+                combinedMultiProfileImageWidth = 0
             }
-            multiProfileStatusItems.removeValue(forKey: profileId)
-        }
-
-        // Step 2: Add items that are new
-        let idsToAdd = newProfileIds.subtracting(currentProfileIds)
-
-        if selectedProfiles.isEmpty && idsToAdd.contains(Self.defaultLogoPlaceholderUUID) {
-            // Need to add default logo
-            let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            statusItem.autosaveName = Self.defaultLogoAutosaveName
-            // Override any persisted false from a prior cmd-drag.
-            statusItem.isVisible = true
-            if let button = statusItem.button {
-                button.action = action
-                button.target = target
-                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-                button.title = ""
-            }
-            multiProfileStatusItems[Self.defaultLogoPlaceholderUUID] = statusItem
-            LoggingService.shared.logUIEvent("Multi-profile: Added default logo")
-        } else {
-            for profile in selectedProfiles where idsToAdd.contains(profile.id) {
-                // Fixed placeholder length (see setupMultiProfile) — avoids the macOS 26
-                // recursive variable-width solve; updateMultiProfileButtons pins the real width.
-                let statusItem = NSStatusBar.system.statusItem(withLength: Self.multiProfilePlaceholderLength)
-                statusItem.autosaveName = uniqueMultiProfileAutosaveName(for: profile.id)
-                // Override any persisted false from a prior cmd-drag.
+            if multiProfileStatusItems[Self.defaultLogoPlaceholderUUID] == nil {
+                let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+                statusItem.autosaveName = Self.defaultLogoAutosaveName
                 statusItem.isVisible = true
                 if let button = statusItem.button {
                     button.action = action
                     button.target = target
                     button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+                    button.title = ""
                 }
-                multiProfileStatusItems[profile.id] = statusItem
-                LoggingService.shared.logUIEvent("Multi-profile: Added status item for profile \(profile.name)")
+                multiProfileStatusItems[Self.defaultLogoPlaceholderUUID] = statusItem
+                LoggingService.shared.logUIEvent("Multi-profile: Added default logo")
             }
+        } else {
+            ensureCombinedMultiProfileStatusItem(target: target, action: action)
         }
 
-        LoggingService.shared.logUIEvent("Multi-profile config updated: removed=\(idsToRemove.count), added=\(idsToAdd.count), kept=\(currentProfileIds.intersection(newProfileIds).count)")
+        LoggingService.shared.logUIEvent("Multi-profile config updated: selected=\(selectedProfiles.count)")
+    }
+
+    /// Combines per-profile images into one Retina menu bar image with fixed slot spacing.
+    static func compositeMultiProfileImages(
+        _ items: [(profileId: UUID, image: NSImage, slotWidth: CGFloat)],
+        gap: CGFloat = multiProfileSegmentGap
+    ) -> (image: NSImage, segments: [MultiProfileSegment]) {
+        guard !items.isEmpty else {
+            return (NSImage(size: NSSize(width: 1, height: 1)), [])
+        }
+
+        let totalWidth = ceil(items.reduce(CGFloat(0)) { $0 + $1.slotWidth } + CGFloat(max(0, items.count - 1)) * gap)
+        let totalHeight = max(1, items.map { $0.image.size.height }.max() ?? 1)
+        let composite = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
+        let canvasScale = NSImage.menuBarCanvasScale
+
+        composite.lockFocusAtMenuBarScale()
+        defer { composite.unlockFocusAtMenuBarScale() }
+
+        var segments: [MultiProfileSegment] = []
+        var cursorX: CGFloat = 0
+        for item in items {
+            let drawSize = item.image.size
+            let originX = ((cursorX + (item.slotWidth - drawSize.width) / 2) * canvasScale).rounded() / canvasScale
+            let originY = (((totalHeight - drawSize.height) / 2) * canvasScale).rounded() / canvasScale
+            item.image.draw(
+                in: NSRect(x: originX, y: originY, width: drawSize.width, height: drawSize.height),
+                from: .zero,
+                operation: .sourceOver,
+                fraction: 1.0
+            )
+            segments.append(MultiProfileSegment(profileId: item.profileId, minX: cursorX, width: item.slotWidth))
+            cursorX += item.slotWidth + gap
+        }
+
+        return (composite, segments)
+    }
+
+    /// Picks the segment whose center is closest to `clickX` inside the combined status button.
+    static func hitTestSegment(
+        in segments: [MultiProfileSegment],
+        clickX: CGFloat,
+        buttonWidth: CGFloat,
+        imageWidth: CGFloat
+    ) -> MultiProfileSegment? {
+        guard !segments.isEmpty else { return nil }
+        let horizontalInset = max(0, (buttonWidth - imageWidth) / 2)
+        let localX = clickX - horizontalInset
+        return segments.min(by: { abs($0.midX - localX) < abs($1.midX - localX) })
+    }
+
+    /// Computes the button-local rect spanning `segment` for anchoring a popover directly beneath its icon.
+    static func anchorRect(
+        for segment: MultiProfileSegment,
+        buttonBounds: NSRect,
+        imageWidth: CGFloat
+    ) -> NSRect {
+        let horizontalInset = max(0, (buttonBounds.width - imageWidth) / 2)
+        return NSRect(x: horizontalInset + segment.minX, y: 0, width: segment.width, height: buttonBounds.height)
     }
 
     /// Adds a thin green underline to an image to indicate the active profile
@@ -342,30 +417,29 @@ final class StatusBarUIManager {
         return newImage
     }
 
-    /// Updates all multi-profile status items
+    /// Updates the combined multi-profile status item with tightly spaced per-profile slices.
     func updateMultiProfileButtons(profiles: [Profile], config: MultiProfileDisplayConfig, activeProfileId: UUID? = nil) {
         guard isMultiProfileMode else { return }
 
-        for profile in profiles where profile.isSelectedForDisplay {
-            guard let statusItem = multiProfileStatusItems[profile.id],
-                  let button = statusItem.button else {
-                continue
-            }
+        let selectedProfiles = profiles.filter { $0.isSelectedForDisplay }
+        guard !selectedProfiles.isEmpty,
+              let statusItem = combinedMultiProfileStatusItem,
+              let button = statusItem.button else {
+            return
+        }
 
-            // Get actual menu bar appearance from the button (based on wallpaper, not system mode)
-            let menuBarIsDark = resolveMenuBarIsDark(for: button)
+        // Get actual menu bar appearance from the button (based on wallpaper, not system mode)
+        let menuBarIsDark = resolveMenuBarIsDark(for: button)
+        let useMonochrome = config.useSystemColor
+        var hasAnyActiveUnderline = false
+        var compositeInputs: [(profileId: UUID, image: NSImage, slotWidth: CGFloat)] = []
 
+        for profile in selectedProfiles {
             // Get usage data for this profile
             let usage = profile.claudeUsage ?? ClaudeUsage.empty
             let showRemaining = config.showRemainingPercentage
             let workingTimeSchedule = config.workingTimeSchedule.active
 
-            // Plans without a 5-hour window (e.g. Ultra) draw weekly in the
-            // session (primary) slot and drop the secondary week value, so
-            // weekly isn't drawn twice. The session* values below then hold weekly.
-            // Plans whose only limit is the organization's monthly spend limit
-            // draw month-to-date spend against that limit in that slot.
-            // Hiding the session (#373) draws the profile the same way: weekly alone.
             let hasSessionLimit = usage.hasSessionLimit && config.showSession
             let showWeek = config.showWeek && hasSessionLimit
             let monthlySpendPercentage = usage.reportedMonthlySpendPercentage(targetCents: profile.monthlySpendLimitCents)
@@ -427,11 +501,6 @@ final class StatusBarUIManager {
                 elapsedFraction: config.usePaceColoring ? weekElapsed : nil
             )
 
-            // Use multi-profile config's useSystemColor as monochrome mode
-            // When useSystemColor is ON, icons will be white (like single-profile monochrome)
-            let useMonochrome = config.useSystemColor
-
-            // Calculate time marker fractions for multi-profile display
             let sessionMarker: CGFloat? = config.showTimeMarker
                 ? sessionElapsed.map { CGFloat(showRemaining ? 1.0 - $0 : $0) }
                 : nil
@@ -439,7 +508,6 @@ final class StatusBarUIManager {
                 ? weekElapsed.map { CGFloat(showRemaining ? 1.0 - $0 : $0) }
                 : nil
 
-            // Compute pace status for multi-profile rendering
             let sessionPaceStatus: PaceStatus? = {
                 guard config.showPaceMarker, let elapsed = sessionElapsed else { return nil }
                 return PaceStatus.calculate(usedPercentage: sessionUsed, elapsedFraction: elapsed)
@@ -449,7 +517,6 @@ final class StatusBarUIManager {
                 return PaceStatus.calculate(usedPercentage: weekUsed, elapsedFraction: elapsed)
             }()
 
-            // Resolve label below each indicator
             let profileLabel: MultiProfileLabel?
             switch config.profileLabelStyle {
             case .none:
@@ -460,7 +527,6 @@ final class StatusBarUIManager {
                 profileLabel = .providerIcon(profile.provider)
             }
 
-            // Create icon based on selected style
             let image: NSImage
             switch config.iconStyle {
             case .concentric:
@@ -543,45 +609,38 @@ final class StatusBarUIManager {
                 )
             }
 
-            let finalImage: NSImage
+            let itemImage: NSImage
             if profile.id == activeProfileId && config.showActiveProfileIndicator {
-                let underlinedImage = addGreenUnderline(to: image)
-                underlinedImage.isTemplate = false
-                finalImage = underlinedImage
+                itemImage = addGreenUnderline(to: image)
+                hasAnyActiveUnderline = true
             } else {
-                image.isTemplate = useMonochrome && !config.showPaceMarker
-                finalImage = image
+                itemImage = image
             }
 
-            // macOS 26 (Tahoe) crash fix: with NSStatusItem.variableLength, AppKit
-            // recomputes each item's width from its image inside a shared status-bar
-            // NSISEngine layout pass. With 2+ profile items this recurses without
-            // termination — a stack overflow (___chkstk_darwin in NSISEngine
-            // _coreReplaceMarker:withMarkerPlusDelta:). We pin an explicit length so
-            // AppKit skips the recursive variable-width solve.
-            //
-            // Crucially the length must stay CONSTANT across refreshes: *changing* a
-            // status item's length is itself the recursing op (the "PlusDelta"). Every
-            // multi-profile image therefore has a width that never depends on usage
-            // data (the percentage style reserves its widest text), so the length can
-            // simply be the image width. AppKit adds its standard 8pt on each side of
-            // a pinned length too, exactly as for a variable-length item; adding our
-            // own margin (or rounding up to a grid, as before) made these items about
-            // 1.5x as wide as their neighbours.
-            let stableLength: CGFloat
+            let slotWidth: CGFloat
             if config.iconStyle == .percentage {
                 let singleBaseWidth: CGFloat = config.profileLabelStyle == .providerIcon ? 13 : 16
                 let baseWidth: CGFloat = showWeek ? 36 : singleBaseWidth
                 let paceExtra: CGFloat = config.showPaceMarker ? 6 : 0
-                stableLength = max(baseWidth + paceExtra, MenuBarItemLength.stable(imageWidth: finalImage.size.width))
+                slotWidth = max(baseWidth + paceExtra, MenuBarItemLength.stable(imageWidth: itemImage.size.width))
             } else {
-                stableLength = MenuBarItemLength.stable(imageWidth: finalImage.size.width)
+                slotWidth = MenuBarItemLength.stable(imageWidth: itemImage.size.width)
             }
-            if abs(statusItem.length - stableLength) > 0.5 {
-                statusItem.length = stableLength
-            }
-            button.image = finalImage
+
+            compositeInputs.append((profileId: profile.id, image: itemImage, slotWidth: slotWidth))
         }
+
+        let (compositeImage, segments) = Self.compositeMultiProfileImages(compositeInputs, gap: Self.multiProfileSegmentGap)
+        compositeImage.isTemplate = useMonochrome && !config.showPaceMarker && !hasAnyActiveUnderline
+        multiProfileSegments = segments
+        combinedMultiProfileImageWidth = compositeImage.size.width
+
+        // Pin an explicit length to avoid the macOS 26 recursive variable-width solve.
+        let stableLength = MenuBarItemLength.stable(imageWidth: compositeImage.size.width)
+        if abs(statusItem.length - stableLength) > 0.5 {
+            statusItem.length = stableLength
+        }
+        button.image = compositeImage
     }
 
     /// Checks if currently in multi-profile mode
@@ -591,13 +650,14 @@ final class StatusBarUIManager {
 
     /// Checks if status bar has at least one valid button (for headless mode detection)
     var hasValidStatusBar: Bool {
-        // Check single-profile status items
         for (_, statusItem) in statusItems {
             if statusItem.button != nil {
                 return true
             }
         }
-        // Check multi-profile status items
+        if combinedMultiProfileStatusItem?.button != nil {
+            return true
+        }
         for (_, statusItem) in multiProfileStatusItems {
             if statusItem.button != nil {
                 return true
@@ -606,35 +666,46 @@ final class StatusBarUIManager {
         return false
     }
 
-    /// Get button for a specific profile (multi-profile mode)
-    /// Moves a multi-mode status item to another profile id without
-    /// recreating it, so switching a provider's active profile keeps the same
-    /// menu bar item (and any popover anchored to it).
-    /// A re-keyed item keeps the autosave name of the profile it was created for
-    /// (renaming a live item can make macOS move it). A new item for that profile
-    /// then gets a distinct name, so two live items never share saved state.
-    private func uniqueMultiProfileAutosaveName(for id: UUID) -> NSStatusItem.AutosaveName {
-        let base = Self.autosaveName(forProfileId: id)
-        let inUse = Set(multiProfileStatusItems.values.map(\.autosaveName))
-        guard inUse.contains(base) else { return base }
-        var n = 2
-        while inUse.contains("\(base).\(n)") { n += 1 }
-        return "\(base).\(n)"
-    }
-
     func rekeyMultiProfileItem(from oldId: UUID, to newId: UUID) {
-        guard oldId != newId, multiProfileStatusItems[newId] == nil,
-              let item = multiProfileStatusItems.removeValue(forKey: oldId) else { return }
-        multiProfileStatusItems[newId] = item
+        guard oldId != newId else { return }
+        if let index = multiProfileSegments.firstIndex(where: { $0.profileId == oldId }),
+           !multiProfileSegments.contains(where: { $0.profileId == newId }) {
+            let old = multiProfileSegments[index]
+            multiProfileSegments[index] = MultiProfileSegment(profileId: newId, minX: old.minX, width: old.width)
+        }
+        if multiProfileStatusItems[newId] == nil,
+           let item = multiProfileStatusItems.removeValue(forKey: oldId) {
+            multiProfileStatusItems[newId] = item
+        }
     }
 
     func button(for profileId: UUID) -> NSStatusBarButton? {
-        return multiProfileStatusItems[profileId]?.button
+        if let combinedButton = combinedMultiProfileStatusItem?.button,
+           multiProfileSegments.contains(where: { $0.profileId == profileId }) {
+            return combinedButton
+        }
+        if let itemButton = multiProfileStatusItems[profileId]?.button {
+            return itemButton
+        }
+        return combinedMultiProfileStatusItem?.button
     }
 
-    /// Find which profile ID owns the given button (multi-profile mode)
-    func profileId(for sender: NSStatusBarButton?) -> UUID? {
+    /// Find which profile ID owns the clicked region of `sender` (multi-profile mode).
+    func profileId(for sender: NSStatusBarButton?, event: NSEvent? = nil) -> UUID? {
         guard let sender = sender else { return nil }
+
+        if sender === combinedMultiProfileStatusItem?.button {
+            if let event {
+                let clickPoint = sender.convert(event.locationInWindow, from: nil)
+                return Self.hitTestSegment(
+                    in: multiProfileSegments,
+                    clickX: clickPoint.x,
+                    buttonWidth: sender.bounds.width,
+                    imageWidth: combinedMultiProfileImageWidth
+                )?.profileId
+            }
+            return multiProfileSegments.first?.profileId
+        }
 
         for (profileId, statusItem) in multiProfileStatusItems {
             if statusItem.button === sender {
@@ -642,6 +713,16 @@ final class StatusBarUIManager {
             }
         }
         return nil
+    }
+
+    /// Button-local rect where a popover for `profileId` should anchor inside `button`.
+    func popoverAnchorRect(for profileId: UUID?, in button: NSStatusBarButton) -> NSRect {
+        guard button === combinedMultiProfileStatusItem?.button,
+              let profileId,
+              let segment = multiProfileSegments.first(where: { $0.profileId == profileId }) else {
+            return button.bounds
+        }
+        return Self.anchorRect(for: segment, buttonBounds: button.bounds, imageWidth: combinedMultiProfileImageWidth)
     }
 
     // MARK: - UI Updates
@@ -981,7 +1062,7 @@ final class StatusBarUIManager {
     /// redraw if any of them no longer matches the appearance it was drawn with.
     private func redrawIfMenuBarTintChanged() {
         pruneButtonAppearanceObservers()
-        let liveButtons = (Array(statusItems.values) + Array(multiProfileStatusItems.values)).compactMap { $0.button }
+        let liveButtons = (Array(statusItems.values) + Array(multiProfileStatusItems.values) + [combinedMultiProfileStatusItem].compactMap { $0 }).compactMap { $0.button }
         let stale = liveButtons.filter {
             appearanceTracker.needsRedraw(for: ObjectIdentifier($0), currentIsDark: Self.isDark($0.effectiveAppearance))
         }
@@ -993,7 +1074,7 @@ final class StatusBarUIManager {
 
     /// Drop observers and bookkeeping for buttons whose status items are gone.
     private func pruneButtonAppearanceObservers() {
-        let liveButtons = (Array(statusItems.values) + Array(multiProfileStatusItems.values)).compactMap { $0.button }
+        let liveButtons = (Array(statusItems.values) + Array(multiProfileStatusItems.values) + [combinedMultiProfileStatusItem].compactMap { $0 }).compactMap { $0.button }
         let liveIds = Set(liveButtons.map { ObjectIdentifier($0) })
         for (id, observer) in buttonAppearanceObservers where !liveIds.contains(id) {
             observer.invalidate()

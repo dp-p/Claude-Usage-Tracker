@@ -1526,37 +1526,40 @@ final class MenuBarIconRenderer {
         let textLabel: String?
         let providerIconSize: CGFloat = 10
 
+        let isProviderIcon: Bool
         switch label {
         case nil:
             labelHeight = 0
             labelSpacing = 0
             minLabelWidth = 0
             textLabel = nil
+            isProviderIcon = false
         case .text(let name):
             let short = String(name.prefix(3))
             labelHeight = 10
             labelSpacing = 1
             minLabelWidth = (short as NSString).size(withAttributes: labelAttributes).width
             textLabel = short
+            isProviderIcon = false
         case .providerIcon:
             labelHeight = providerIconSize
-            // Compensate for the empty ~1.9pt descender band beneath digits.
-            labelSpacing = -0.5
+            labelSpacing = 0
             minLabelWidth = providerIconSize
             textLabel = nil
+            isProviderIcon = true
         }
 
         let totalWidth = ceil(max(textSize.width + paceDotExtra, minLabelWidth))
-        let totalHeight = textSize.height + labelSpacing + labelHeight
+        let totalHeight = isProviderIcon ? 22 : (textSize.height + labelSpacing + labelHeight)
 
         let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight))
 
         image.lockFocusAtMenuBarScale()
         defer { image.unlockFocusAtMenuBarScale() }
 
-        // Draw percentage text at top, centered (shift left slightly if pace dot present)
+        // Draw percentage text (below for providerIcon, above otherwise)
         let textX = (totalWidth - textSize.width - paceDotExtra) / 2
-        let textY = totalHeight - textSize.height
+        let textY: CGFloat = isProviderIcon ? 0.0 : (totalHeight - textSize.height)
         attributed.draw(at: NSPoint(x: textX, y: textY))
 
         // Pace dot after the percentage text
@@ -1569,7 +1572,7 @@ final class MenuBarIconRenderer {
             dotPath.fill()
         }
 
-        // Label below (if shown)
+        // Label below (text) or provider icon above
         if let label {
             switch label {
             case .text:
@@ -1582,7 +1585,7 @@ final class MenuBarIconRenderer {
             case .providerIcon(let provider):
                 drawProviderLogo(
                     for: provider,
-                    in: NSRect(x: (totalWidth - providerIconSize) / 2, y: 0, width: providerIconSize, height: providerIconSize),
+                    in: NSRect(x: (totalWidth - providerIconSize) / 2, y: 11.0, width: providerIconSize, height: providerIconSize),
                     color: foregroundColor.withAlphaComponent(0.9)
                 )
             }

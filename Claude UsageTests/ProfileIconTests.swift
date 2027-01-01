@@ -155,21 +155,38 @@ final class ProfileIconTests: XCTestCase {
                     XCTAssertGreaterThan(image.size.height, 0, "\(styleName) \(provider) height")
                     let rep = try XCTUnwrap(image.representations.compactMap { $0 as? NSBitmapImageRep }.first)
                     let scale = CGFloat(rep.pixelsHigh) / image.size.height
-                    let iconBandTop = Int((9.5 * scale).rounded())
-                    var opaquePixels = 0
-                    // NSBitmapImageRep y=0 is top edge; bottom icon sits in the lowest rows.
-                    let startY = max(0, rep.pixelsHigh - iconBandTop)
-                    for y in startY..<rep.pixelsHigh {
-                        for x in 0..<rep.pixelsWide {
-                            if let alpha = rep.colorAt(x: x, y: y)?.alphaComponent, alpha > 0.1 {
-                                opaquePixels += 1
+                    func countOpaque(yStart: Int, yEnd: Int) -> Int {
+                        var count = 0
+                        for y in max(0, yStart)..<min(rep.pixelsHigh, yEnd) {
+                            for x in 0..<rep.pixelsWide {
+                                if let alpha = rep.colorAt(x: x, y: y)?.alphaComponent, alpha > 0.1 {
+                                    count += 1
+                                }
                             }
                         }
+                        return count
                     }
-                    XCTAssertGreaterThan(
-                        opaquePixels, 0,
-                        "\(styleName) \(provider) dark=\(isDarkMode) rendered no visible pixels in lower icon band"
-                    )
+
+                    if styleName == "percentage" {
+                        // Provider icon sits in the upper band; digits sit in the lower band.
+                        let upperBandEnd = Int((11.0 * scale).rounded())
+                        let lowerBandStart = rep.pixelsHigh - Int((9.5 * scale).rounded())
+                        XCTAssertGreaterThan(
+                            countOpaque(yStart: 0, yEnd: upperBandEnd), 0,
+                            "\(styleName) \(provider) dark=\(isDarkMode) rendered no visible pixels in upper icon band"
+                        )
+                        XCTAssertGreaterThan(
+                            countOpaque(yStart: lowerBandStart, yEnd: rep.pixelsHigh), 0,
+                            "\(styleName) \(provider) dark=\(isDarkMode) rendered no visible pixels in lower value band"
+                        )
+                    } else {
+                        let iconBandTop = Int((9.5 * scale).rounded())
+                        let startY = max(0, rep.pixelsHigh - iconBandTop)
+                        XCTAssertGreaterThan(
+                            countOpaque(yStart: startY, yEnd: rep.pixelsHigh), 0,
+                            "\(styleName) \(provider) dark=\(isDarkMode) rendered no visible pixels in lower icon band"
+                        )
+                    }
                 }
             }
         }

@@ -53,6 +53,7 @@ class MenuBarManager: NSObject, ObservableObject {
     // (the "click makes it bounce back instead of closing" race).
     private var lastPopoverCloseDate: Date = .distantPast
     private weak var lastPopoverCloseButton: NSStatusBarButton?
+    private var lastPopoverCloseProfileId: UUID?
 
     // Detached window reference (when popover is detached)
     private var detachedWindow: NSWindow?
@@ -67,8 +68,9 @@ class MenuBarManager: NSObject, ObservableObject {
     private var feedbackWindow: NSWindow?
 
 
-    // Track which button is currently showing the popover
+    // Track which button (and segment inside the combined multi-profile item) is showing the popover
     private weak var currentPopoverButton: NSStatusBarButton?
+    private var currentPopoverProfileId: UUID?
 
     private let apiService = ClaudeAPIService()
     private let statusService = ClaudeStatusService()
@@ -598,15 +600,25 @@ class MenuBarManager: NSObject, ObservableObject {
 
         guard let button = clickedButton else { return }
 
-        // In multi-profile mode, determine which profile was clicked
-        if statusBarUIManager?.isInMultiProfileMode == true,
-           let profileId = statusBarUIManager?.profileId(for: button),
-           let profile = profileManager.profiles.first(where: { $0.id == profileId }) {
-            // Set the clicked profile data
-            clickedProfileId = profileId
-            clickedProfileUsage = profile.claudeUsage ?? .empty
-            clickedProfileAPIUsage = profile.apiUsage
-            LoggingService.shared.log("Multi-profile popover: showing data for '\(profile.name)'")
+        // In multi-profile mode, determine which profile segment was clicked
+        if statusBarUIManager?.isInMultiProfileMode == true {
+            let resolvedId: UUID?
+            if sender is NSStatusBarButton {
+                resolvedId = statusBarUIManager?.profileId(for: button, event: NSApp.currentEvent)
+            } else {
+                resolvedId = profileManager.activeProfile?.id
+            }
+            if let profileId = resolvedId,
+               let profile = profileManager.profiles.first(where: { $0.id == profileId }) {
+                clickedProfileId = profileId
+                clickedProfileUsage = profile.claudeUsage ?? .empty
+                clickedProfileAPIUsage = profile.apiUsage
+                LoggingService.shared.log("Multi-profile popover: showing data for '\(profile.name)'")
+            } else {
+                clickedProfileId = profileManager.activeProfile?.id
+                clickedProfileUsage = nil
+                clickedProfileAPIUsage = nil
+            }
         } else {
             // Single profile mode - use active profile
             clickedProfileId = profileManager.activeProfile?.id
@@ -614,59 +626,55 @@ class MenuBarManager: NSObject, ObservableObject {
             clickedProfileAPIUsage = nil  // Will use manager.apiUsage
         }
 
+        let anchorRect = statusBarUIManager?.popoverAnchorRect(for: clickedProfileId, in: button) ?? button.bounds
+
         // If there's a detached window, close it
         if let window = detachedWindow {
             window.close()
             detachedWindow = nil
             currentPopoverButton = nil
+            currentPopoverProfileId = nil
             return
         }
 
         // Otherwise toggle the popover
         if let popover = popover {
             if popover.isShown {
-                // Check if clicking the same button or a different one
-                if currentPopoverButton === button {
-                    // Same button - close the popover
+                // Check if clicking the same button & profile segment or a different one
+                if currentPopoverButton === button && currentPopoverProfileId == clickedProfileId {
+                    // Same target - close the popover
                     closePopover()
                 } else {
-                    // Different button - close current and show at new position
-                    // Use close() instead of performClose() to avoid async race condition
-                    // No need to recreate contentViewController — SwiftUI already observes
-                    // the @Published profile properties set earlier in this method
+                    // Different target - close current and re-anchor at the newly clicked segment
                     popover.close()
                     stopMonitoringForOutsideClicks()
-                    showPopover(popover, from: button)
+                    showPopover(popover, from: button, relativeTo: anchorRect)
                     currentPopoverButton = button
+                    currentPopoverProfileId = clickedProfileId
                     startMonitoringForOutsideClicks()
                 }
             } else {
                 // Popover not shown - show it.
-                // Guard against the dismiss/re-open race: if the popover was just
-                // closed (e.g. the outside-click monitor handled this same click a
-                // moment before the button action fired), treat this click as the
-                // dismissing click and don't immediately re-open it. Only for the
-                // button the popover was anchored to — a click on a different
-                // status item is a deliberate open, not the dismissing click.
-                if button === lastPopoverCloseButton,
+                // Guard against the dismiss/re-open race only for the exact same button + segment.
+                if button === lastPopoverCloseButton &&
+                   clickedProfileId == lastPopoverCloseProfileId &&
                    Date().timeIntervalSince(lastPopoverCloseDate) < 0.25 {
                     return
                 }
-                // Stop any existing monitor first
                 stopMonitoringForOutsideClicks()
-                // Update content view controller for current profile data
                 popover.contentViewController = createContentViewController()
-                showPopover(popover, from: button)
+                showPopover(popover, from: button, relativeTo: anchorRect)
                 currentPopoverButton = button
+                currentPopoverProfileId = clickedProfileId
                 startMonitoringForOutsideClicks()
             }
         }
     }
 
-    /// Shows `popover` anchored to a status bar button and gives its backing window
+    /// Shows `popover` anchored to a status bar button (or a segment inside it) and gives its backing window
     /// the Space placement a menu bar popover needs to appear over a full-screen app.
-    private func showPopover(_ popover: NSPopover, from button: NSStatusBarButton) {
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    private func showPopover(_ popover: NSPopover, from button: NSStatusBarButton, relativeTo positioningRect: NSRect? = nil) {
+        popover.show(relativeTo: positioningRect ?? button.bounds, of: button, preferredEdge: .minY)
         if let window = popover.contentViewController?.view.window {
             window.enableDisplayOnFullScreenSpaces()
             // AppKit hands initial key focus to the first focusable control in
@@ -717,7 +725,9 @@ class MenuBarManager: NSObject, ObservableObject {
         popover?.performClose(nil)
         stopMonitoringForOutsideClicks()
         lastPopoverCloseButton = currentPopoverButton
+        lastPopoverCloseProfileId = currentPopoverProfileId
         currentPopoverButton = nil
+        currentPopoverProfileId = nil
         lastPopoverCloseDate = Date()
     }
 
@@ -2026,6 +2036,7 @@ extension MenuBarManager: NSPopoverDelegate {
         // and avoid the "click bounces the popover back open" race.
         lastPopoverCloseDate = Date()
         lastPopoverCloseButton = currentPopoverButton
+        lastPopoverCloseProfileId = currentPopoverProfileId
     }
 
     func detachableWindow(for popover: NSPopover) -> NSWindow? {
