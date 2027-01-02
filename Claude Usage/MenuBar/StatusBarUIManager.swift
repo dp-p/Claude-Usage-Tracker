@@ -29,6 +29,7 @@ final class StatusBarUIManager {
     private var combinedMultiProfileStatusItem: NSStatusItem?
     private var multiProfileSegments: [MultiProfileSegment] = []
     private var combinedMultiProfileImageWidth: CGFloat = 0
+    private var lastLoggedCombinedButtonScreenRect: NSRect?
 
 
     // Current display mode
@@ -395,6 +396,26 @@ final class StatusBarUIManager {
         return segments.min(by: { abs($0.midX - localX) < abs($1.midX - localX) })
     }
 
+    /// Resolves the click's X coordinate inside the combined status button.
+    /// On macOS 27 FrontBoard-backed menu bar items, synthetic events can report the
+    /// button center instead of the real pointer position, so prefer live screen coords
+    /// when the button reports a plausible on-screen frame.
+    static func resolvedClickX(
+        mouseScreenPoint: NSPoint?,
+        buttonScreenRect: NSRect?,
+        eventLocationInButton: NSPoint?
+    ) -> CGFloat? {
+        if let mouse = mouseScreenPoint,
+           let rect = buttonScreenRect,
+           rect.width > 0,
+           rect.height > 0,
+           abs(mouse.x - rect.midX) <= max(rect.width, 120),
+           abs(mouse.y - rect.midY) <= max(rect.height * 3, 80) {
+            return mouse.x - rect.minX
+        }
+        return eventLocationInButton?.x
+    }
+
     /// Computes the button-local rect spanning `segment` for anchoring a popover directly beneath its icon.
     static func anchorRect(
         for segment: MultiProfileSegment,
@@ -641,6 +662,12 @@ final class StatusBarUIManager {
             statusItem.length = stableLength
         }
         button.image = compositeImage
+
+        if let screenRect = button.window.map({ $0.convertToScreen(button.convert(button.bounds, to: nil)) }),
+           screenRect != lastLoggedCombinedButtonScreenRect {
+            lastLoggedCombinedButtonScreenRect = screenRect
+            LoggingService.shared.logUIEvent("Multi-profile combined button screenRect=\(screenRect) bounds=\(button.bounds) imageWidth=\(compositeImage.size.width)")
+        }
     }
 
     /// Checks if currently in multi-profile mode
@@ -696,13 +723,23 @@ final class StatusBarUIManager {
 
         if sender === combinedMultiProfileStatusItem?.button {
             if let event {
-                let clickPoint = sender.convert(event.locationInWindow, from: nil)
-                return Self.hitTestSegment(
-                    in: multiProfileSegments,
-                    clickX: clickPoint.x,
-                    buttonWidth: sender.bounds.width,
-                    imageWidth: combinedMultiProfileImageWidth
-                )?.profileId
+                let buttonScreenRect = sender.window.map { $0.convertToScreen(sender.convert(sender.bounds, to: nil)) }
+                let mouseScreen = NSEvent.mouseLocation
+                let eventLocal = sender.convert(event.locationInWindow, from: nil)
+                let clickX = Self.resolvedClickX(
+                    mouseScreenPoint: mouseScreen,
+                    buttonScreenRect: buttonScreenRect,
+                    eventLocationInButton: eventLocal
+                )
+                LoggingService.shared.log("Multi-profile click hit-test: mouse=\(mouseScreen), buttonScreen=\(String(describing: buttonScreenRect)), eventLocal=\(eventLocal), resolvedX=\(String(describing: clickX)), bounds=\(sender.bounds)")
+                if let clickX {
+                    return Self.hitTestSegment(
+                        in: multiProfileSegments,
+                        clickX: clickX,
+                        buttonWidth: sender.bounds.width,
+                        imageWidth: combinedMultiProfileImageWidth
+                    )?.profileId
+                }
             }
             return multiProfileSegments.first?.profileId
         }

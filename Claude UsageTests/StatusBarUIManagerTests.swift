@@ -157,6 +157,41 @@ final class StatusBarUIManagerTests: XCTestCase {
         XCTAssertEqual(StatusBarUIManager.multiProfileSegmentGap, 8)
     }
 
+    func testResolvedClickXPrefersLiveMouseOverSyntheticCenterEvent() {
+        let onScreenRect = NSRect(x: 1112, y: 954, width: 55, height: 22)
+        let syntheticCenter = NSPoint(x: 27.5, y: 11)
+
+        // Left icon click overrides synthetic center.
+        XCTAssertEqual(
+            StatusBarUIManager.resolvedClickX(
+                mouseScreenPoint: NSPoint(x: 1118, y: 965),
+                buttonScreenRect: onScreenRect,
+                eventLocationInButton: syntheticCenter
+            ),
+            6
+        )
+
+        // Right icon click overrides synthetic center.
+        XCTAssertEqual(
+            StatusBarUIManager.resolvedClickX(
+                mouseScreenPoint: NSPoint(x: 1160, y: 965),
+                buttonScreenRect: onScreenRect,
+                eventLocationInButton: syntheticCenter
+            ),
+            48
+        )
+
+        // Unplaced/bogus window rect falls back to eventLocal.x.
+        XCTAssertEqual(
+            StatusBarUIManager.resolvedClickX(
+                mouseScreenPoint: NSPoint(x: 1118, y: 965),
+                buttonScreenRect: NSRect(x: 8, y: -11, width: 55, height: 22),
+                eventLocationInButton: NSPoint(x: 12, y: 11)
+            ),
+            12
+        )
+    }
+
     private func makeManager(config: MenuBarIconConfiguration, target: StatusBarUITestTarget) -> StatusBarUIManager {
         let manager = StatusBarUIManager()
         Self.retained.append(manager)
